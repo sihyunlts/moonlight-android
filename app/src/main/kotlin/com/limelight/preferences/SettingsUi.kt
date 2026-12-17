@@ -3,7 +3,9 @@ package com.limelight.preferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +16,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.Key
@@ -40,6 +45,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -54,7 +60,6 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
 import androidx.preference.TwoStatePreference
 import com.limelight.R
-import com.limelight.ui.theme.RemoteNavigation
 import com.limelight.ui.theme.RemoteTheme
 import kotlin.math.roundToInt
 
@@ -66,7 +71,7 @@ internal class SettingsUi(context: Context, private val onBack: Runnable) {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
             RemoteTheme {
-                SettingsScreen(screen, onBack::run)
+                StandaloneSettings(screen, onBack::run)
             }
         }
     }
@@ -81,7 +86,23 @@ private fun PreferenceGroup.children() =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(screen: PreferenceScreen?, onBack: () -> Unit) {
+private fun StandaloneSettings(screen: PreferenceScreen?, onBack: () -> Unit) {
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.desktop_settings_title)) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(painterResource(R.drawable.ic_desktop_settings_back), stringResource(R.string.remote_navigate_up))
+                }
+            },
+        )
+    }) { insets ->
+        SettingsContent(screen, Modifier.padding(insets))
+    }
+}
+
+@Composable
+internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Modifier) {
     var dialogPreference by remember(screen) { mutableStateOf<DialogPreference?>(null) }
     var revision by remember(screen) { mutableIntStateOf(0) }
     DisposableEffect(screen) {
@@ -96,36 +117,29 @@ private fun SettingsScreen(screen: PreferenceScreen?, onBack: () -> Unit) {
             section.title.toString() to section.children().map(::PreferenceRowData)
         }.orEmpty()
     }
-    Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.desktop_settings_title)) }) },
-        bottomBar = {
-            RemoteNavigation(settingsSelected = true, onDevices = onBack, onSettings = {})
-        },
-    ) { insets ->
-        LazyColumn(Modifier.fillMaxSize().padding(insets)) {
-            sections.forEach { (title, rows) ->
-                if (rows.isNotEmpty()) {
+    LazyColumn(modifier.fillMaxSize()) {
+        sections.forEach { (title, rows) ->
+            if (rows.isNotEmpty()) {
+                item {
+                    Text(
+                        text = title,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                            .semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                rows.forEach { row ->
                     item {
-                        Text(
-                            text = title,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-                                .semantics { heading() },
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    rows.forEach { row ->
-                        item {
-                            PreferenceRow(row) {
-                                val preference = row.preference
-                                when {
-                                    preference is LanguagePreference && preference.openSystemSettings() -> Unit
-                                    preference is DialogPreference -> dialogPreference = preference
-                                    preference is TwoStatePreference -> {
-                                        val checked = !preference.isChecked
-                                        if (preference.callChangeListener(checked)) preference.isChecked = checked
-                                    }
-                                    preference is WebLauncherPreference -> preference.onClick()
+                        PreferenceRow(row) {
+                            val preference = row.preference
+                            when {
+                                preference is LanguagePreference && preference.openSystemSettings() -> Unit
+                                preference is DialogPreference -> dialogPreference = preference
+                                preference is TwoStatePreference -> {
+                                    val checked = !preference.isChecked
+                                    if (preference.callChangeListener(checked)) preference.isChecked = checked
                                 }
+                                preference is WebLauncherPreference -> preference.onClick()
                             }
                         }
                     }
@@ -197,17 +211,19 @@ private fun ListPreferenceDialog(preference: ListPreference, dismiss: () -> Unit
                 items(minOf(choices.size, values.size)) { index ->
                     val value = values[index].toString()
                     val selected = preference.value == value
-                    ListItem(
-                        modifier = Modifier.fillMaxWidth().selectable(
-                            selected = selected, role = Role.RadioButton,
-                            onClick = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .selectable(selected = selected, role = Role.RadioButton) {
                                 dismiss()
                                 if (preference.callChangeListener(value)) preference.value = value
-                            },
-                        ),
-                        headlineContent = { Text(choices[index].toString()) },
-                        leadingContent = { RadioButton(selected = selected, onClick = null) },
-                    )
+                            }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RadioButton(selected = selected, onClick = null)
+                        Text(choices[index].toString(), style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
             }
         },

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_navigation_devices">Devices</string>
+    <item name="home_compose_view" type="id" />
+    <item name="add_computer_compose_view" type="id" />
+    <string name="remote_navigate_up">Back</string>
 </resources>

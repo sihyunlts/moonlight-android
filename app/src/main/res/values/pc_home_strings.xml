@@ -1,3 +1,4 @@
 <resources>
     <string name="pc_home_manage">Options for %1$s</string>
+    <string name="pc_home_unpaired">Not paired</string>
 </resources>

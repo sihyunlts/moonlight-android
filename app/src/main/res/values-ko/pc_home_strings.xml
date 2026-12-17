@@ -1,3 +1,4 @@
 <resources>
     <string name="pc_home_manage">%1$s 옵션</string>
+    <string name="pc_home_unpaired">페어링 필요</string>
 </resources>

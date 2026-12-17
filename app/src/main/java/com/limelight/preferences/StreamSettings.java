@@ -1,6 +1,7 @@
 package com.limelight.preferences;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -40,15 +41,12 @@ public class StreamSettings extends ComponentActivity {
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
 
-    // HACK for Android 9
-    static DisplayCutout displayCutoutP;
-
     void reloadSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = UiHelper.getDisplay(this).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
         }
-        settingsUi.bindScreen(new SettingsModel(this).screen);
+        settingsUi.bindScreen(createScreen(this, this::reloadSettings));
     }
 
     @Override
@@ -73,17 +71,6 @@ public class StreamSettings extends ComponentActivity {
     @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
-
-        // We have to use this hack on Android 9 because we don't have Display.getCutout()
-        // which was added in Android 10.
-        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
-            // Insets can be null when the activity is recreated on screen rotation
-            // https://stackoverflow.com/questions/61241255/windowinsets-getdisplaycutout-is-null-everywhere-except-within-onattachedtowindo
-            WindowInsets insets = getWindow().getDecorView().getRootWindowInsets();
-            if (insets != null) {
-                displayCutoutP = insets.getDisplayCutout();
-            }
-        }
 
         reloadSettings();
     }
@@ -122,8 +109,12 @@ public class StreamSettings extends ComponentActivity {
         }
     }
 
+    public static PreferenceScreen createScreen(Activity activity, Runnable onReload) {
+        return new SettingsModel(activity, onReload).screen;
+    }
+
     private static final class SettingsModel {
-        private final StreamSettings activity;
+        private final Activity activity;
         private final PreferenceScreen screen;
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
@@ -269,7 +260,7 @@ public class StreamSettings extends ComponentActivity {
         // No legacy preference views are created. Use the public AndroidX hierarchy
         // to retain XML types, persistence, and dependency notifications.
         @SuppressLint("RestrictedApi")
-        private SettingsModel(StreamSettings activity) {
+        private SettingsModel(Activity activity, Runnable onReload) {
             this.activity = activity;
             PreferenceManager manager = new PreferenceManager(activity);
             screen = manager.inflateFromResource(activity, R.xml.preferences, null);
@@ -367,8 +358,9 @@ public class StreamSettings extends ComponentActivity {
                         cutout = display.getCutout();
                     }
                     else {
-                        // Android 9 only
-                        cutout = displayCutoutP;
+                        // Android 9: Display.getCutout() is not yet available.
+                        WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
+                        cutout = insets == null ? null : insets.getDisplayCutout();
                     }
 
                     if (cutout != null) {
@@ -559,7 +551,7 @@ public class StreamSettings extends ComponentActivity {
                         public void run() {
                             // Ensure the activity is still open when this timeout expires
                             if (!activity.isFinishing() && !activity.isDestroyed()) {
-                                activity.reloadSettings();
+                                onReload.run();
                             }
                         }
                     }, 500);

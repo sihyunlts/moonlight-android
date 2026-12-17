@@ -148,11 +148,6 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
             noPcFoundLayout = null;
             setContentView(PcHomeContent.create(this, pcGridAdapter, new PcHomeContent.Actions() {
                 @Override
-                public void onSettings() {
-                    openSettings();
-                }
-
-                @Override
                 public void onAdd() {
                     openAddComputer();
                 }
@@ -240,7 +235,8 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
     }
 
     private void openAddComputer() {
-        startActivity(new Intent(this, AddComputerManually.class));
+        startActivity(new Intent(this, AddComputerManually.class)
+                .putExtra(AddComputerManually.EXTRA_COMPOSE, usingComposeHome));
     }
 
     private ComputerObject findComputer(String uuid) {

@@ -23,7 +23,6 @@ import com.limelight.utils.ServerHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
-import android.app.Activity;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
@@ -38,7 +37,10 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 import android.widget.Toast;
 
-public class AddComputerManually extends Activity {
+import androidx.activity.ComponentActivity;
+
+public class AddComputerManually extends ComponentActivity {
+    public static final String EXTRA_COMPOSE = "composeAddComputer";
     private TextView hostText;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
     private final LinkedBlockingQueue<String> computersToAdd = new LinkedBlockingQueue<>();
@@ -270,6 +272,18 @@ public class AddComputerManually extends Activity {
 
         UiHelper.setLocale(this);
 
+        if (getIntent().getBooleanExtra(EXTRA_COMPOSE, false)) {
+            UiHelper.prepareComposeWindow(this);
+            setContentView(AddComputerContent.create(this, computersToAdd::add));
+        } else {
+            installLegacyForm();
+        }
+
+        // Bind to the ComputerManager service
+        bindService(new Intent(this, ComputerManagerService.class), serviceConnection, Service.BIND_AUTO_CREATE);
+    }
+
+    private void installLegacyForm() {
         setContentView(R.layout.activity_add_computer_manually);
 
         UiHelper.notifyNewRootView(this);
@@ -302,10 +316,6 @@ public class AddComputerManually extends Activity {
                 handleDoneEvent();
             }
         });
-
-        // Bind to the ComputerManager service
-        bindService(new Intent(AddComputerManually.this,
-                    ComputerManagerService.class), serviceConnection, Service.BIND_AUTO_CREATE);
     }
 
     // Returns true if the event should be eaten
