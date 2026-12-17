@@ -66,9 +66,8 @@ public class StreamSettings extends ComponentActivity {
             }
         });
         settingsUi = new SettingsUi(this, this::closeSettings);
+        UiHelper.prepareComposeWindow(this);
         setContentView(settingsUi.getView());
-
-        UiHelper.notifyNewRootView(this);
     }
 
     @Override

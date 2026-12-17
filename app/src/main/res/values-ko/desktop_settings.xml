@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="desktop_settings_title">설정</string>
-    <string name="desktop_settings_back">뒤로</string>
     <string name="settings_desktop_controls">원격 조작</string>
     <string name="settings_pinch_zoom">핀치 확대</string>
     <string name="settings_pinch_zoom_summary">두 손가락으로 확대해요. 커서가 가장자리에 가까워지면 화면이 따라가요.</string>

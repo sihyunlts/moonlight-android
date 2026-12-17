@@ -2,7 +2,6 @@
 <resources>
     <item name="settings_compose_view" type="id" />
     <string name="desktop_settings_title">Settings</string>
-    <string name="desktop_settings_back">Back</string>
     <string name="settings_desktop_controls">Remote controls</string>
     <string name="settings_pinch_zoom">Pinch to zoom</string>
     <string name="settings_pinch_zoom_summary">Zoom with two fingers. The view follows the pointer near an edge.</string>

@@ -1,10 +1,3 @@
 <resources>
-    <string name="pc_home_title">컴퓨터</string>
-    <string name="pc_home_subtitle">연결할 컴퓨터를 선택하세요.</string>
-    <string name="pc_home_add">컴퓨터 추가</string>
-    <string name="pc_home_settings">설정</string>
-    <string name="pc_home_scanning">컴퓨터를 찾는 중…</string>
-    <string name="pc_home_discovery_hint">같은 네트워크의 컴퓨터를 자동으로 찾습니다. VPN으로 연결하려면 컴퓨터 추가에서 주소를 입력하세요.</string>
-    <string name="pc_home_unpaired">페어링 필요</string>
     <string name="pc_home_manage">%1$s 옵션</string>
 </resources>

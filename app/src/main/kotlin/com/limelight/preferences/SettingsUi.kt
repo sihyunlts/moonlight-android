@@ -2,38 +2,23 @@ package com.limelight.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,9 +30,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -56,7 +40,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -71,6 +54,7 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
 import androidx.preference.TwoStatePreference
 import com.limelight.R
+import com.limelight.ui.theme.RemoteNavigation
 import com.limelight.ui.theme.RemoteTheme
 import kotlin.math.roundToInt
 
@@ -113,64 +97,35 @@ private fun SettingsScreen(screen: PreferenceScreen?, onBack: () -> Unit) {
         }.orEmpty()
     }
     Scaffold(
-        contentWindowInsets = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-        topBar = {
-            TopAppBar(
-                // The existing activity root applies status-bar / cutout padding.
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                title = { Text(stringResource(R.string.desktop_settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            painterResource(R.drawable.ic_desktop_settings_back),
-                            contentDescription = stringResource(R.string.desktop_settings_back),
-                        )
-                    }
-                },
-            )
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.desktop_settings_title)) }) },
+        bottomBar = {
+            RemoteNavigation(settingsSelected = true, onDevices = onBack, onSettings = {})
         },
     ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                modifier = Modifier.widthIn(max = 672.dp).fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
-            ) {
-                sections.forEachIndexed { index, (title, rows) ->
-                    if (rows.isNotEmpty()) {
+        LazyColumn(Modifier.fillMaxSize().padding(insets)) {
+            sections.forEach { (title, rows) ->
+                if (rows.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = title,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                                .semantics { heading() },
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                    rows.forEach { row ->
                         item {
-                            val emphasized = index == 0
-                            Text(
-                                text = title,
-                                modifier = Modifier.padding(
-                                    start = 12.dp, end = 12.dp,
-                                    top = if (emphasized) 12.dp else 28.dp, bottom = 8.dp,
-                                ).semantics { heading() },
-                                style = if (emphasized) MaterialTheme.typography.headlineSmall
-                                else MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        rows.forEachIndexed { position, row ->
-                            item {
-                                PreferenceRow(
-                                    data = row,
-                                    first = position == 0,
-                                    last = position == rows.lastIndex,
-                                    emphasized = index == 0,
-                                    onClick = {
-                                        val preference = row.preference
-                                        when {
-                                            preference is LanguagePreference && preference.openSystemSettings() -> Unit
-                                            preference is DialogPreference -> dialogPreference = preference
-                                            preference is TwoStatePreference -> {
-                                                val checked = !preference.isChecked
-                                                if (preference.callChangeListener(checked)) preference.isChecked = checked
-                                            }
-                                            preference is WebLauncherPreference -> preference.onClick()
-                                        }
-                                    },
-                                )
-                                if (position != rows.lastIndex) Spacer(Modifier.size(2.dp))
+                            PreferenceRow(row) {
+                                val preference = row.preference
+                                when {
+                                    preference is LanguagePreference && preference.openSystemSettings() -> Unit
+                                    preference is DialogPreference -> dialogPreference = preference
+                                    preference is TwoStatePreference -> {
+                                        val checked = !preference.isChecked
+                                        if (preference.callChangeListener(checked)) preference.isChecked = checked
+                                    }
+                                    preference is WebLauncherPreference -> preference.onClick()
+                                }
                             }
                         }
                     }
@@ -206,21 +161,10 @@ private class PreferenceRowData(val preference: Preference) {
     val summary = preference.summary?.toString().orEmpty()
     val enabled = preference.isEnabled && preference.isSelectable
     val checked = (preference as? TwoStatePreference)?.isChecked
-    val value = when (preference) {
-        is ListPreference -> preference.entry?.toString().orEmpty()
-        is SeekBarPreference -> preference.formatProgress(preference.progress)
-        else -> ""
-    }
 }
 
 @Composable
-private fun PreferenceRow(
-    data: PreferenceRowData,
-    first: Boolean,
-    last: Boolean,
-    emphasized: Boolean,
-    onClick: () -> Unit,
-) {
+private fun PreferenceRow(data: PreferenceRowData, onClick: () -> Unit) {
     val checked = data.checked
     val interaction = if (checked != null) {
         Modifier.toggleable(
@@ -228,53 +172,17 @@ private fun PreferenceRow(
             onValueChange = { onClick() },
         )
     } else Modifier.clickable(enabled = data.enabled, role = Role.Button, onClick = onClick)
-    Surface(
-        shape = RoundedCornerShape(
-            topStart = if (first) 24.dp else 5.dp,
-            topEnd = if (first) 24.dp else 5.dp,
-            bottomStart = if (last) 24.dp else 5.dp,
-            bottomEnd = if (last) 24.dp else 5.dp,
-        ),
-        color = if (emphasized) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = if (emphasized) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurface,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .then(interaction).padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            val color = if (emphasized) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onSurface
-            val alpha = if (data.enabled) 1f else 0.38f
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(data.title, style = MaterialTheme.typography.titleMedium, color = color.copy(alpha = alpha))
-                if (data.value.isNotBlank() && data.value != data.summary) {
-                    Text(
-                        data.value, style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = alpha),
-                    )
-                }
-                if (data.summary.isNotBlank()) {
-                    Text(data.summary, style = MaterialTheme.typography.bodyMedium, color = color.copy(alpha = alpha * 0.82f))
-                }
-            }
-            if (checked != null) {
-                Switch(checked = checked, onCheckedChange = null, enabled = data.enabled)
-            } else {
-                val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                Canvas(Modifier.size(16.dp)) {
-                    val inner = size.width * if (rtl) 0.65f else 0.35f
-                    val outer = size.width - inner
-                    val middle = Offset(outer, center.y)
-                    drawLine(color.copy(alpha = alpha), Offset(inner, size.height * 0.2f), middle, 2.dp.toPx())
-                    drawLine(color.copy(alpha = alpha), middle, Offset(inner, size.height * 0.8f), 2.dp.toPx())
-                }
-            }
-        }
-    }
+    val labelModifier = if (data.enabled) Modifier else Modifier.alpha(0.38f)
+    ListItem(
+        modifier = interaction,
+        headlineContent = { Text(data.title, modifier = labelModifier) },
+        supportingContent = if (data.summary.isBlank()) null else {
+            { Text(data.summary, modifier = labelModifier) }
+        },
+        trailingContent = if (checked == null) null else {
+            { Switch(checked = checked, onCheckedChange = null, enabled = data.enabled) }
+        },
+    )
 }
 
 @Composable
@@ -289,20 +197,17 @@ private fun ListPreferenceDialog(preference: ListPreference, dismiss: () -> Unit
                 items(minOf(choices.size, values.size)) { index ->
                     val value = values[index].toString()
                     val selected = preference.value == value
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                    ListItem(
+                        modifier = Modifier.fillMaxWidth().selectable(
                             selected = selected, role = Role.RadioButton,
                             onClick = {
                                 dismiss()
                                 if (preference.callChangeListener(value)) preference.value = value
                             },
-                        ).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        RadioButton(selected = selected, onClick = null)
-                        Text(choices[index].toString())
-                    }
+                        ),
+                        headlineContent = { Text(choices[index].toString()) },
+                        leadingContent = { RadioButton(selected = selected, onClick = null) },
+                    )
                 }
             }
         },

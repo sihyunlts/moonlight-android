@@ -144,6 +144,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                 && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
                 && !getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
         if (usingComposeHome) {
+            UiHelper.prepareComposeWindow(this);
             noPcFoundLayout = null;
             setContentView(PcHomeContent.create(this, pcGridAdapter, new PcHomeContent.Actions() {
                 @Override
@@ -183,7 +184,6 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                     }
                 }
             }));
-            UiHelper.notifyNewRootView(this);
             return;
         }
 

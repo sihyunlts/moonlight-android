@@ -125,6 +125,11 @@ public class UiHelper {
         }
     }
 
+    public static void prepareComposeWindow(androidx.activity.ComponentActivity activity) {
+        setGameModeStatus(activity, false, false);
+        androidx.activity.EdgeToEdge.enable(activity);
+    }
+
     public static void notifyNewRootView(final Activity activity)
     {
         View rootView = activity.findViewById(android.R.id.content);
