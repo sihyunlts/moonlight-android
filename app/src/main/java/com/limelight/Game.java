@@ -242,7 +242,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
-        streamZoom = new StreamZoom(streamView);
+        streamZoom = new StreamZoom(streamView, prefConfig.desktopPinchZoom);
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
@@ -502,7 +502,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Initialize touch contexts
         for (int i = 0; i < touchContextMap.length; i++) {
             if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView, streamZoom);
+                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView, streamZoom, prefConfig.desktopDoubleTapDrag);
             }
             else {
                 touchContextMap[i] = new RelativeTouchContext(conn, i,
@@ -1565,14 +1565,14 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
     private void fitStreamAboveKeyboard(View viewport, boolean visible, int insetBottom) {
         softKeyboardVisible = visible;
-        int bottom = visible ? insetBottom : 0;
+        int bottom = visible && prefConfig.desktopFitKeyboard ? insetBottom : 0;
         if (viewport.getPaddingBottom() != bottom) {
             viewport.setPadding(viewport.getPaddingLeft(), viewport.getPaddingTop(),
                     viewport.getPaddingRight(), bottom);
         }
         streamView.setKeyboardFitAspectRatio(bottom > 0
                 ? (double) prefConfig.width / prefConfig.height : 0);
-        streamZoom.setKeyboardVisible(visible);
+        streamZoom.setKeyboardVisible(visible && prefConfig.desktopFitKeyboard);
     }
 
     @Override

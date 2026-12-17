@@ -2,6 +2,25 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:seekbar="http://schemas.moonlight-stream.com/apk/res/seekbar">
 
+    <PreferenceCategory
+        android:key="category_desktop_controls"
+        android:title="@string/settings_desktop_controls">
+        <CheckBoxPreference
+            android:key="desktop_pinch_zoom"
+            android:title="@string/settings_pinch_zoom"
+            android:summary="@string/settings_pinch_zoom_summary"
+            android:defaultValue="true" />
+        <CheckBoxPreference
+            android:key="desktop_fit_keyboard"
+            android:title="@string/settings_fit_keyboard"
+            android:summary="@string/settings_fit_keyboard_summary"
+            android:defaultValue="true" />
+        <CheckBoxPreference
+            android:key="desktop_double_tap_drag"
+            android:title="@string/settings_double_tap_drag"
+            android:summary="@string/settings_double_tap_drag_summary"
+            android:defaultValue="true" />
+    </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_basic_settings"
         android:key="category_basic_settings">
         <ListPreference

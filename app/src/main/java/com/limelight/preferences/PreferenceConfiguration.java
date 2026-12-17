@@ -122,6 +122,11 @@ public class PreferenceConfiguration {
     public static final String RES_4K = "3840x2160";
     public static final String RES_NATIVE = "Native";
 
+    public static final String DESKTOP_PINCH_ZOOM_KEY = "desktop_pinch_zoom";
+    public static final String DESKTOP_FIT_KEYBOARD_KEY = "desktop_fit_keyboard";
+    public static final String DESKTOP_DOUBLE_TAP_DRAG_KEY = "desktop_double_tap_drag";
+
+    public boolean desktopPinchZoom, desktopFitKeyboard, desktopDoubleTapDrag;
     public int width, height, fps;
     public int bitrate;
     public FormatOption videoFormat;
@@ -446,6 +451,9 @@ public class PreferenceConfiguration {
     public static PreferenceConfiguration readPreferences(Context context) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
         PreferenceConfiguration config = new PreferenceConfiguration();
+        config.desktopPinchZoom = prefs.getBoolean(DESKTOP_PINCH_ZOOM_KEY, true);
+        config.desktopFitKeyboard = prefs.getBoolean(DESKTOP_FIT_KEYBOARD_KEY, true);
+        config.desktopDoubleTapDrag = prefs.getBoolean(DESKTOP_DOUBLE_TAP_DRAG_KEY, true);
 
         // Migrate legacy preferences to the new locations
         if (prefs.contains(LEGACY_ENABLE_51_SURROUND_PREF_STRING)) {

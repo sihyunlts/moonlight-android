@@ -13,6 +13,7 @@ public final class StreamZoom {
     private final StreamView stream;
     private final View viewport;
     private final int gestureSlop;
+    private final boolean enabled;
     private float zoom = 1f;
     private float centerX = .5f, centerY = .5f;
     private float cursorX = Float.NaN, cursorY = Float.NaN;
@@ -22,7 +23,8 @@ public final class StreamZoom {
     private Gesture gesture = Gesture.NONE;
     private float startSpan, startX, startY, startZoom, anchorX, anchorY;
 
-    public StreamZoom(StreamView stream) {
+    public StreamZoom(StreamView stream, boolean enabled) {
+        this.enabled = enabled;
         this.stream = stream;
         this.viewport = (View) stream.getParent();
         this.gestureSlop = ViewConfiguration.get(stream.getContext()).getScaledTouchSlop();
@@ -115,6 +117,7 @@ public final class StreamZoom {
      * otherwise keep using the existing handlers.
      */
     public boolean handleTouch(View view, MotionEvent event, Runnable cancelTouches) {
+        if (!enabled) return false;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL
                 || event.getPointerCount() > 2 || keyboardVisible || view == null) {

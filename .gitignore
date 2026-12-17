@@ -45,3 +45,6 @@ app/.externalNativeBuild/
 
 # Prebuilt dependencies
 libs/
+
+# Kotlin compiler build state
+.kotlin/

@@ -1,5 +1,6 @@
 package com.limelight.preferences;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -8,24 +9,22 @@ import android.content.res.Configuration;
 import android.media.MediaCodecInfo;
 import android.os.Build;
 import android.os.Bundle;
-import android.app.Activity;
 import android.os.Handler;
 import android.os.Vibrator;
-import android.preference.CheckBoxPreference;
-import android.preference.ListPreference;
-import android.preference.Preference;
-import android.preference.PreferenceCategory;
-import android.preference.PreferenceFragment;
-import android.preference.PreferenceManager;
-import android.preference.PreferenceScreen;
 import android.util.DisplayMetrics;
 import android.util.Range;
 import android.view.Display;
 import android.view.DisplayCutout;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import androidx.preference.CheckBoxPreference;
+import androidx.preference.ListPreference;
+import androidx.preference.Preference;
+import androidx.preference.PreferenceCategory;
+import androidx.preference.PreferenceManager;
+import androidx.preference.PreferenceScreen;
 
 import com.limelight.LimeLog;
 import com.limelight.PcView;
@@ -34,10 +33,10 @@ import com.limelight.binding.video.MediaCodecHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.UiHelper;
 
-import java.lang.reflect.Method;
 import java.util.Arrays;
 
-public class StreamSettings extends Activity {
+public class StreamSettings extends ComponentActivity {
+    private SettingsUi settingsUi;
     private PreferenceConfiguration previousPrefs;
     private int previousDisplayPixelCount;
 
@@ -49,9 +48,7 @@ public class StreamSettings extends Activity {
             Display.Mode mode = UiHelper.getDisplay(this).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
         }
-        getFragmentManager().beginTransaction().replace(
-                R.id.stream_settings, new SettingsFragment()
-        ).commitAllowingStateLoss();
+        settingsUi.bindScreen(new SettingsModel(this).screen);
     }
 
     @Override
@@ -62,7 +59,14 @@ public class StreamSettings extends Activity {
 
         UiHelper.setLocale(this);
 
-        setContentView(R.layout.activity_stream_settings);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                closeSettings();
+            }
+        });
+        settingsUi = new SettingsUi(this, this::closeSettings);
+        setContentView(settingsUi.getView());
 
         UiHelper.notifyNewRootView(this);
     }
@@ -103,9 +107,7 @@ public class StreamSettings extends Activity {
         }
     }
 
-    @Override
-    // NOTE: This will NOT be called on Android 13+ with android:enableOnBackInvokedCallback="true"
-    public void onBackPressed() {
+    private void closeSettings() {
         finish();
 
         // Language changes are handled via configuration changes in Android 13+,
@@ -121,7 +123,9 @@ public class StreamSettings extends Activity {
         }
     }
 
-    public static class SettingsFragment extends PreferenceFragment {
+    private static final class SettingsModel {
+        private final StreamSettings activity;
+        private final PreferenceScreen screen;
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
@@ -149,18 +153,18 @@ public class StreamSettings extends Activity {
             String newName;
 
             if (insetsRemoved) {
-                newName = getResources().getString(R.string.resolution_prefix_native_fullscreen);
+                newName = activity.getResources().getString(R.string.resolution_prefix_native_fullscreen);
             }
             else {
-                newName = getResources().getString(R.string.resolution_prefix_native);
+                newName = activity.getResources().getString(R.string.resolution_prefix_native);
             }
 
             if (PreferenceConfiguration.isSquarishScreen(nativeWidth, nativeHeight)) {
                 if (portrait) {
-                    newName += " " + getResources().getString(R.string.resolution_prefix_native_portrait);
+                    newName += " " + activity.getResources().getString(R.string.resolution_prefix_native_portrait);
                 }
                 else {
-                    newName += " " + getResources().getString(R.string.resolution_prefix_native_landscape);
+                    newName += " " + activity.getResources().getString(R.string.resolution_prefix_native_landscape);
                 }
             }
 
@@ -197,8 +201,8 @@ public class StreamSettings extends Activity {
 
             ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
             String fpsValue = Integer.toString(frameRateRounded);
-            String fpsName = getResources().getString(R.string.resolution_prefix_native) +
-                    " (" + fpsValue + " " + getResources().getString(R.string.fps_suffix_fps) + ")";
+            String fpsName = activity.getResources().getString(R.string.resolution_prefix_native) +
+                    " (" + fpsValue + " " + activity.getResources().getString(R.string.fps_suffix_fps) + ")";
 
             // Check if the native frame rate is already present
             for (CharSequence value : pref.getEntryValues()) {
@@ -263,22 +267,17 @@ public class StreamSettings extends Activity {
                     .apply();
         }
 
-        @Override
-        public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-            View view = super.onCreateView(inflater, container, savedInstanceState);
-            UiHelper.applyStatusBarPadding(view);
-            return view;
-        }
-
-        @Override
-        public void onCreate(Bundle savedInstanceState) {
-            super.onCreate(savedInstanceState);
-
-            addPreferencesFromResource(R.xml.preferences);
-            PreferenceScreen screen = getPreferenceScreen();
+        // No legacy preference views are created. Use the public AndroidX hierarchy
+        // to retain XML types, persistence, and dependency notifications.
+        @SuppressLint("RestrictedApi")
+        private SettingsModel(StreamSettings activity) {
+            this.activity = activity;
+            PreferenceManager manager = new PreferenceManager(activity);
+            screen = manager.inflateFromResource(activity, R.xml.preferences, null);
+            manager.setPreferences(screen);
 
             // hide on-screen controls category on non touch screen devices
-            if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
+            if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_onscreen_controls");
                 screen.removePreference(category);
@@ -287,7 +286,7 @@ public class StreamSettings extends Activity {
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    getActivity().getPackageManager().hasSystemFeature("com.nvidia.feature.shield")) {
+                    activity.getPackageManager().hasSystemFeature("com.nvidia.feature.shield")) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_input_settings");
                 category.removePreference(findPreference("checkbox_absolute_mouse_mode"));
@@ -302,15 +301,15 @@ public class StreamSettings extends Activity {
             }
 
             // Hide gamepad motion sensor fallback option if the device has no gyro or accelerometer
-            if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) &&
-                    !getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
+            if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) &&
+                    !activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_gamepad_settings");
                 category.removePreference(findPreference("checkbox_gamepad_motion_fallback"));
             }
 
             // Hide USB driver options on devices without USB host support
-            if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
+            if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_gamepad_settings");
                 category.removePreference(findPreference("checkbox_usb_bind_all"));
@@ -320,15 +319,15 @@ public class StreamSettings extends Activity {
             // Remove PiP mode on devices pre-Oreo, where the feature is not available (some low RAM devices),
             // and on Fire OS where it violates the Amazon App Store guidelines for some reason.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    !getActivity().getPackageManager().hasSystemFeature("android.software.picture_in_picture") ||
-                    getActivity().getPackageManager().hasSystemFeature("com.amazon.software.fireos")) {
+                    !activity.getPackageManager().hasSystemFeature("android.software.picture_in_picture") ||
+                    activity.getPackageManager().hasSystemFeature("com.amazon.software.fireos")) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_ui_settings");
                 category.removePreference(findPreference("checkbox_enable_pip"));
             }
 
             // Fire TV apps are not allowed to use WebViews or browsers, so hide the Help category
-            /*if (getActivity().getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
+            /*if (activity.getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_help");
                 screen.removePreference(category);
@@ -336,7 +335,7 @@ public class StreamSettings extends Activity {
             PreferenceCategory category_gamepad_settings =
                     (PreferenceCategory) findPreference("category_gamepad_settings");
             // Remove the vibration options if the device can't vibrate
-            if (!((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasVibrator()) {
+            if (!((Vibrator)activity.getSystemService(Context.VIBRATOR_SERVICE)).hasVibrator()) {
                 category_gamepad_settings.removePreference(findPreference("checkbox_vibrate_fallback"));
                 category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
                 // The entire OSC category may have already been removed by the touchscreen check above
@@ -346,12 +345,12 @@ public class StreamSettings extends Activity {
                 }
             }
             else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    !((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl() ) {
+                    !((Vibrator)activity.getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl() ) {
                 // Remove the vibration strength selector of the device doesn't have amplitude control
                 category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
             }
 
-            Display display = UiHelper.getDisplay(getActivity());
+            Display display = UiHelper.getDisplay(activity);
             float maxSupportedFps = display.getRefreshRate();
 
             // Hide non-supported resolution/FPS combinations
@@ -407,7 +406,7 @@ public class StreamSettings extends Activity {
 
                     // Some TVs report strange values here, so let's avoid native resolutions on a TV
                     // unless they report greater than 4K resolutions.
-                    if (!getActivity().getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
+                    if (!activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
                             (width > 3840 || height > 2160)) {
                         addNativeResolutionEntries(width, height, hasInsets);
                     }
@@ -429,7 +428,7 @@ public class StreamSettings extends Activity {
 
                 // This must be called to do runtime initialization before calling functions that evaluate
                 // decoder lists.
-                MediaCodecHelper.initialize(getContext(), GlPreferences.readPreferences(getContext()).glRenderer);
+                MediaCodecHelper.initialize(activity, GlPreferences.readPreferences(activity).glRenderer);
 
                 MediaCodecInfo avcDecoder = MediaCodecHelper.findProbableSafeDecoder("video/avc", -1);
                 MediaCodecInfo hevcDecoder = MediaCodecHelper.findProbableSafeDecoder("video/hevc", -1);
@@ -480,7 +479,7 @@ public class StreamSettings extends Activity {
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_4K, new Runnable() {
                             @Override
                             public void run() {
-                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                                 setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P);
                                 resetBitrateToDefault(prefs, null, null);
                             }
@@ -491,7 +490,7 @@ public class StreamSettings extends Activity {
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P, new Runnable() {
                             @Override
                             public void run() {
-                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                                 setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1080P);
                                 resetBitrateToDefault(prefs, null, null);
                             }
@@ -502,7 +501,7 @@ public class StreamSettings extends Activity {
                         removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1080P, new Runnable() {
                             @Override
                             public void run() {
-                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                                SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                                 setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_720P);
                                 resetBitrateToDefault(prefs, null, null);
                             }
@@ -521,13 +520,13 @@ public class StreamSettings extends Activity {
                 addNativeResolutionEntries(width, height, false);
             }
 
-            if (!PreferenceConfiguration.readPreferences(this.getActivity()).unlockFps) {
+            if (!PreferenceConfiguration.readPreferences(activity).unlockFps) {
                 // We give some extra room in case the FPS is rounded down
                 if (maxSupportedFps < 118) {
                     removeValue(PreferenceConfiguration.FPS_PREF_STRING, "120", new Runnable() {
                         @Override
                         public void run() {
-                            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                             setValue(PreferenceConfiguration.FPS_PREF_STRING, "90");
                             resetBitrateToDefault(prefs, null, null);
                         }
@@ -538,7 +537,7 @@ public class StreamSettings extends Activity {
                     removeValue(PreferenceConfiguration.FPS_PREF_STRING, "90", new Runnable() {
                         @Override
                         public void run() {
-                            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                             setValue(PreferenceConfiguration.FPS_PREF_STRING, "60");
                             resetBitrateToDefault(prefs, null, null);
                         }
@@ -560,9 +559,8 @@ public class StreamSettings extends Activity {
                         @Override
                         public void run() {
                             // Ensure the activity is still open when this timeout expires
-                            StreamSettings settingsActivity = (StreamSettings) SettingsFragment.this.getActivity();
-                            if (settingsActivity != null) {
-                                settingsActivity.reloadSettings();
+                            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                                activity.reloadSettings();
                             }
                         }
                     }, 500);
@@ -616,7 +614,7 @@ public class StreamSettings extends Activity {
             findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
-                    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                     String valueStr = (String) newValue;
 
                     // Detect if this value is the native resolution option
@@ -632,9 +630,9 @@ public class StreamSettings extends Activity {
 
                     // If this is native resolution, show the warning dialog
                     if (isNativeRes) {
-                        Dialog.displayDialog(getActivity(),
-                                getResources().getString(R.string.title_native_res_dialog),
-                                getResources().getString(R.string.text_native_res_dialog),
+                        Dialog.displayDialog(activity,
+                                activity.getResources().getString(R.string.title_native_res_dialog),
+                                activity.getResources().getString(R.string.text_native_res_dialog),
                                 false);
                     }
 
@@ -648,15 +646,15 @@ public class StreamSettings extends Activity {
             findPreference(PreferenceConfiguration.FPS_PREF_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
-                    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(SettingsFragment.this.getActivity());
+                    SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
                     String valueStr = (String) newValue;
 
                     // If this is native frame rate, show the warning dialog
                     CharSequence[] values = ((ListPreference)preference).getEntryValues();
                     if (nativeFramerateShown && values[values.length - 1].toString().equals(newValue.toString())) {
-                        Dialog.displayDialog(getActivity(),
-                                getResources().getString(R.string.title_native_fps_dialog),
-                                getResources().getString(R.string.text_native_res_dialog),
+                        Dialog.displayDialog(activity,
+                                activity.getResources().getString(R.string.title_native_fps_dialog),
+                                activity.getResources().getString(R.string.text_native_res_dialog),
                                 false);
                     }
 
@@ -667,6 +665,14 @@ public class StreamSettings extends Activity {
                     return true;
                 }
             });
+
+            // Attach after removing unsupported preferences, so remaining rows can
+            // resolve their dependencies from the same screen.
+            screen.onAttached();
+        }
+
+        private Preference findPreference(String key) {
+            return screen.findPreference(key);
         }
     }
 }

@@ -175,7 +175,7 @@ public class RelativeTouchContext implements TouchContext {
             distanceMoved = 0;
 
             if (actionIndex == 0) {
-                secondTap = pointerCount == 1 && previousTapTime >= 0
+                secondTap = prefConfig.desktopDoubleTapDrag && pointerCount == 1 && previousTapTime >= 0
                         && eventTime - previousTapTime <= ViewConfiguration.getDoubleTapTimeout()
                         && Math.hypot(eventX - previousTapX, eventY - previousTapY) <= doubleTapSlop;
                 previousTapTime = -1;

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_settings_title">설정</string>
+    <string name="desktop_settings_back">뒤로</string>
+    <string name="settings_desktop_controls">원격 조작</string>
+    <string name="settings_pinch_zoom">핀치 확대</string>
+    <string name="settings_pinch_zoom_summary">두 손가락으로 확대해요. 커서가 가장자리에 가까워지면 화면이 따라가요.</string>
+    <string name="settings_fit_keyboard">키보드 위에 화면 맞춤</string>
+    <string name="settings_fit_keyboard_summary">키보드를 열면 데스크톱 화면 전체를 위쪽에 맞춰 보여줘요.</string>
+    <string name="settings_double_tap_drag">두 번째 탭으로 드래그</string>
+    <string name="settings_double_tap_drag_summary">한 번 탭한 뒤, 두 번째에는 손을 떼지 않고 움직여 드래그해요.</string>
+</resources>

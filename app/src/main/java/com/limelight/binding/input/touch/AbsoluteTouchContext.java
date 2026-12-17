@@ -25,6 +25,7 @@ public class AbsoluteTouchContext implements TouchContext {
     private boolean dragMoved;
     private boolean leftClickPending;
     private final int touchSlop;
+    private final boolean doubleTapDrag;
 
     private final Runnable longPressRunnable = new Runnable() {
         @Override
@@ -74,12 +75,14 @@ public class AbsoluteTouchContext implements TouchContext {
     private static final int TOUCH_DOWN_DEAD_ZONE_TIME_THRESHOLD = 100;
     private static final int TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD = 20;
 
-    public AbsoluteTouchContext(NvConnection conn, int actionIndex, View view, StreamZoom streamZoom)
+    public AbsoluteTouchContext(NvConnection conn, int actionIndex, View view, StreamZoom streamZoom,
+                                boolean doubleTapDrag)
     {
         this.conn = conn;
         this.actionIndex = actionIndex;
         this.targetView = view;
         this.streamZoom = streamZoom;
+        this.doubleTapDrag = doubleTapDrag;
         this.handler = new Handler(Looper.getMainLooper());
         touchSlop = ViewConfiguration.get(view.getContext()).getScaledTouchSlop();
     }
@@ -223,7 +226,7 @@ public class AbsoluteTouchContext implements TouchContext {
         if (actionIndex == 0) {
             int dx = eventX - lastTouchDownX;
             int dy = eventY - lastTouchDownY;
-            boolean secondTapDrag = secondTap && distanceExceeds(dx, dy, touchSlop);
+            boolean secondTapDrag = doubleTapDrag && secondTap && distanceExceeds(dx, dy, touchSlop);
             dragMoved |= secondTapDrag || distanceExceeds(dx, dy, TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD);
             if (secondTapDrag || distanceExceeds(dx, dy, LONG_PRESS_DISTANCE_THRESHOLD)) {
                 // Moved too far since touch down. Cancel the long press timer.

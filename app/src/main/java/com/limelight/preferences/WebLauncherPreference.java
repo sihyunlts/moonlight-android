@@ -1,10 +1,9 @@
 package com.limelight.preferences;
 
-import android.annotation.TargetApi;
 import android.content.Context;
-import android.os.Build;
-import android.preference.Preference;
 import android.util.AttributeSet;
+
+import androidx.preference.Preference;
 
 import com.limelight.utils.HelpLauncher;
 
