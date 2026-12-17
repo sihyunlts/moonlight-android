@@ -2,16 +2,43 @@ package com.limelight.ui;
 
 import android.annotation.TargetApi;
 import android.content.Context;
+import android.text.InputType;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.SurfaceView;
+import android.view.inputmethod.BaseInputConnection;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
 
 public class StreamView extends SurfaceView {
     private double desiredAspectRatio;
+    private double keyboardFitAspectRatio;
     private InputCallbacks inputCallbacks;
 
     public void setDesiredAspectRatio(double aspectRatio) {
         this.desiredAspectRatio = aspectRatio;
+    }
+
+    public void setKeyboardFitAspectRatio(double aspectRatio) {
+        if (keyboardFitAspectRatio != aspectRatio) {
+            keyboardFitAspectRatio = aspectRatio;
+            requestLayout();
+        }
+    }
+
+    @Override
+    public boolean onCheckIsTextEditor() {
+        return true;
+    }
+
+    @Override
+    public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN
+                | EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        // A non-editable input connection generates key events for the existing streaming
+        // input path, including ACTION_MULTIPLE for text that cannot be typed as key codes.
+        return new BaseInputConnection(this, false);
     }
 
     public void setInputCallbacks(InputCallbacks callbacks) {
@@ -36,8 +63,9 @@ public class StreamView extends SurfaceView {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        double aspectRatio = keyboardFitAspectRatio != 0 ? keyboardFitAspectRatio : desiredAspectRatio;
         // If no fixed aspect ratio has been provided, simply use the default onMeasure() behavior
-        if (desiredAspectRatio == 0) {
+        if (aspectRatio == 0) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             return;
         }
@@ -47,12 +75,12 @@ public class StreamView extends SurfaceView {
         int heightSize = MeasureSpec.getSize(heightMeasureSpec);
 
         int measuredHeight, measuredWidth;
-        if (widthSize > heightSize * desiredAspectRatio) {
+        if (widthSize > heightSize * aspectRatio) {
             measuredHeight = heightSize;
-            measuredWidth = (int)(measuredHeight * desiredAspectRatio);
+            measuredWidth = (int)(measuredHeight * aspectRatio);
         } else {
             measuredWidth = widthSize;
-            measuredHeight = (int)(measuredWidth / desiredAspectRatio);
+            measuredHeight = (int)(measuredWidth / aspectRatio);
         }
 
         setMeasuredDimension(measuredWidth, measuredHeight);

@@ -31,6 +31,7 @@ import com.limelight.preferences.GlPreferences;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamView;
+import com.limelight.ui.StreamZoom;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
@@ -74,6 +75,7 @@ import android.view.View.OnGenericMotionListener;
 import android.view.View.OnSystemUiVisibilityChangeListener;
 import android.view.View.OnTouchListener;
 import android.view.Window;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.view.inputmethod.InputMethodManager;
@@ -138,6 +140,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private StreamView streamView;
+    private StreamZoom streamZoom;
+    private boolean softKeyboardVisible;
     private long lastAbsTouchUpTime = 0;
     private long lastAbsTouchDownTime = 0;
     private float lastAbsTouchUpX, lastAbsTouchUpY;
@@ -238,9 +242,11 @@ public class Game extends Activity implements SurfaceHolder.Callback,
 
         // Listen for non-touch events on the game surface
         streamView = findViewById(R.id.surfaceView);
+        streamZoom = new StreamZoom(streamView);
         streamView.setOnGenericMotionListener(this);
         streamView.setOnKeyListener(this);
         streamView.setInputCallbacks(this);
+        setupStreamKeyboardInsets();
 
         // Listen for touch events on the background touch view to enable trackpad mode
         // to work on areas outside of the StreamView itself. We use a separate View
@@ -496,12 +502,12 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         // Initialize touch contexts
         for (int i = 0; i < touchContextMap.length; i++) {
             if (!prefConfig.touchscreenTrackpad) {
-                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView);
+                touchContextMap[i] = new AbsoluteTouchContext(conn, i, streamView, streamZoom);
             }
             else {
                 touchContextMap[i] = new RelativeTouchContext(conn, i,
                         REFERENCE_HORIZ_RES, REFERENCE_VERT_RES,
-                        streamView, prefConfig);
+                        streamView, prefConfig, streamZoom);
             }
         }
 
@@ -1530,11 +1536,54 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         }
     }
 
+    private void setupStreamKeyboardInsets() {
+        View viewport = (View) streamView.getParent();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // The immersive stream owns its layout; reserve space for only the docked IME.
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            viewport.setOnApplyWindowInsetsListener((view, insets) -> {
+                int ime = WindowInsets.Type.ime();
+                fitStreamAboveKeyboard(viewport, insets.isVisible(ime), insets.getInsets(ime).bottom);
+                return insets;
+            });
+            viewport.requestApplyInsets();
+        } else {
+            // On older Android, the visible frame is the only available IME boundary.
+            Rect frame = new Rect();
+            int[] position = new int[2];
+            float minKeyboardHeight = 80 * getResources().getDisplayMetrics().density;
+            viewport.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+                viewport.getWindowVisibleDisplayFrame(frame);
+                viewport.getLocationOnScreen(position);
+                int obscured = position[1] + viewport.getHeight() - frame.bottom;
+                boolean visible = obscured > minKeyboardHeight;
+                fitStreamAboveKeyboard(viewport, visible, visible ? obscured : 0);
+            });
+        }
+    }
+
+    private void fitStreamAboveKeyboard(View viewport, boolean visible, int insetBottom) {
+        softKeyboardVisible = visible;
+        int bottom = visible ? insetBottom : 0;
+        if (viewport.getPaddingBottom() != bottom) {
+            viewport.setPadding(viewport.getPaddingLeft(), viewport.getPaddingTop(),
+                    viewport.getPaddingRight(), bottom);
+        }
+        streamView.setKeyboardFitAspectRatio(bottom > 0
+                ? (double) prefConfig.width / prefConfig.height : 0);
+        streamZoom.setKeyboardVisible(visible);
+    }
+
     @Override
     public void toggleKeyboard() {
-        LimeLog.info("Toggling keyboard overlay");
         InputMethodManager inputManager = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        inputManager.toggleSoftInput(0, 0);
+        if (softKeyboardVisible) {
+            inputManager.hideSoftInputFromWindow(streamView.getWindowToken(), 0);
+        } else {
+            streamView.requestFocus();
+            inputManager.showSoftInput(streamView, InputMethodManager.SHOW_IMPLICIT);
+        }
     }
 
     private byte getLiTouchTypeFromEvent(MotionEvent event) {
@@ -1579,15 +1628,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private float[] getStreamViewRelativeNormalizedXY(View view, MotionEvent event, int pointerIndex) {
-        float normalizedX = event.getX(pointerIndex);
-        float normalizedY = event.getY(pointerIndex);
-
-        // For the containing background view, we must subtract the origin
-        // of the StreamView to get video-relative coordinates.
-        if (view != streamView) {
-            normalizedX -= streamView.getX();
-            normalizedY -= streamView.getY();
-        }
+        float normalizedX = streamZoom.inputX(view, event.getX(pointerIndex), false);
+        float normalizedY = streamZoom.inputY(view, event.getY(pointerIndex), false);
 
         normalizedX = Math.max(normalizedX, 0.0f);
         normalizedY = Math.max(normalizedY, 0.0f);
@@ -1883,14 +1925,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     short deltaY = (short)inputCaptureProvider.getRelativeAxisY(event);
 
                     if (deltaX != 0 || deltaY != 0) {
-                        if (prefConfig.absoluteMouseMode) {
-                            // NB: view may be null, but we can unconditionally use streamView because we don't need to adjust
-                            // relative axis deltas for the position of the streamView within the parent's coordinate system.
-                            conn.sendMouseMoveAsMousePosition(deltaX, deltaY, (short)streamView.getWidth(), (short)streamView.getHeight());
-                        }
-                        else {
-                            conn.sendMouseMove(deltaX, deltaY);
-                        }
+                        streamZoom.sendRelativePointer(conn, deltaX, deltaY, prefConfig.absoluteMouseMode);
                     }
                 }
                 else if ((eventSource & InputDevice.SOURCE_CLASS_POSITION) != 0) {
@@ -1915,6 +1950,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                             if (xMax <= Short.MAX_VALUE && yMax <= Short.MAX_VALUE) {
                                 conn.sendMousePosition((short)event.getX(), (short)event.getY(),
                                                        (short)xMax, (short)yMax);
+                                streamZoom.onAbsolutePointer(event.getX(), event.getY(), xMax, yMax);
                             }
                         }
                     }
@@ -2033,22 +2069,19 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     return true;
                 }
 
-                // If this is the parent view, we'll offset our coordinates to appear as if they
-                // are relative to the StreamView like our StreamView touch events are.
-                float xOffset, yOffset;
-                if (view != streamView && !prefConfig.touchscreenTrackpad) {
-                    xOffset = -streamView.getX();
-                    yOffset = -streamView.getY();
-                }
-                else {
-                    xOffset = 0.f;
-                    yOffset = 0.f;
+                if (streamZoom.handleTouch(view, event, this::cancelTouchesForPinch)) {
+                    return true;
                 }
 
+                // Capture the transform before processing the event history: following the
+                // cursor may pan the surface as packets are sent during this event.
+                final boolean trackpad = prefConfig.touchscreenTrackpad;
+                float xOffset = streamZoom.inputX(view, 0, trackpad);
+                float yOffset = streamZoom.inputY(view, 0, trackpad);
+                float inputScale = streamZoom.inputScale(view, trackpad);
                 int actionIndex = event.getActionIndex();
-
-                int eventX = (int)(event.getX(actionIndex) + xOffset);
-                int eventY = (int)(event.getY(actionIndex) + yOffset);
+                int eventX = (int)(event.getX(actionIndex) * inputScale + xOffset);
+                int eventY = (int)(event.getY(actionIndex) * inputScale + yOffset);
 
                 // Special handling for 3 finger gesture
                 if (event.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN &&
@@ -2113,8 +2146,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                     if (actionIndex == 0 && event.getPointerCount() > 1 && !context.isCancelled()) {
                         // The original secondary touch now becomes primary
                         context.touchDownEvent(
-                                (int)(event.getX(1) + xOffset),
-                                (int)(event.getY(1) + yOffset),
+                                (int)(event.getX(1) * inputScale + xOffset),
+                                (int)(event.getY(1) * inputScale + yOffset),
                                 event.getEventTime(), false);
                     }
                     break;
@@ -2128,8 +2161,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                             if (aTouchContextMap.getActionIndex() < event.getPointerCount())
                             {
                                 aTouchContextMap.touchMoveEvent(
-                                        (int)(event.getHistoricalX(aTouchContextMap.getActionIndex(), i) + xOffset),
-                                        (int)(event.getHistoricalY(aTouchContextMap.getActionIndex(), i) + yOffset),
+                                        (int)(event.getHistoricalX(aTouchContextMap.getActionIndex(), i) * inputScale + xOffset),
+                                        (int)(event.getHistoricalY(aTouchContextMap.getActionIndex(), i) * inputScale + yOffset),
                                         event.getHistoricalEventTime(i));
                             }
                         }
@@ -2140,8 +2173,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                         if (aTouchContextMap.getActionIndex() < event.getPointerCount())
                         {
                             aTouchContextMap.touchMoveEvent(
-                                    (int)(event.getX(aTouchContextMap.getActionIndex()) + xOffset),
-                                    (int)(event.getY(aTouchContextMap.getActionIndex()) + yOffset),
+                                    (int)(event.getX(aTouchContextMap.getActionIndex()) * inputScale + xOffset),
+                                    (int)(event.getY(aTouchContextMap.getActionIndex()) * inputScale + yOffset),
                                     event.getEventTime());
                         }
                     }
@@ -2165,6 +2198,13 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         return false;
     }
 
+    private void cancelTouchesForPinch() {
+        for (TouchContext context : touchContextMap) {
+            if (!context.isCancelled()) context.cancelTouch();
+            context.setPointerCount(0);
+        }
+    }
+
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
         return handleMotionEvent(null, event) || super.onGenericMotionEvent(event);
@@ -2172,20 +2212,8 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     }
 
     private void updateMousePosition(View touchedView, MotionEvent event) {
-        // X and Y are already relative to the provided view object
-        float eventX, eventY;
-
-        // For our StreamView itself, we can use the coordinates unmodified.
-        if (touchedView == streamView) {
-            eventX = event.getX(0);
-            eventY = event.getY(0);
-        }
-        else {
-            // For the containing background view, we must subtract the origin
-            // of the StreamView to get video-relative coordinates.
-            eventX = event.getX(0) - streamView.getX();
-            eventY = event.getY(0) - streamView.getY();
-        }
+        float eventX = streamZoom.inputX(touchedView, event.getX(0), false);
+        float eventY = streamZoom.inputY(touchedView, event.getY(0), false);
 
         if (event.getPointerCount() == 1 && event.getActionIndex() == 0 &&
                 (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
@@ -2222,6 +2250,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
         eventY = Math.min(Math.max(eventY, 0), streamView.getHeight());
 
         conn.sendMousePosition((short)eventX, (short)eventY, (short)streamView.getWidth(), (short)streamView.getHeight());
+        streamZoom.onAbsolutePointer((short)eventX, (short)eventY, streamView.getWidth(), streamView.getHeight());
     }
 
     @Override
