@@ -66,6 +66,8 @@ import com.limelight.R
 import com.limelight.ui.theme.RemoteScaffold
 import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteMutedTextColor
+import com.limelight.ui.theme.remoteTextColor
 import com.limelight.ui.theme.remoteRowColors
 import com.limelight.ui.theme.remoteRowShape
 import kotlin.math.roundToInt
@@ -135,10 +137,10 @@ internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Mod
                 item {
                     Text(
                         text = title,
-                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)
                             .semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = remoteMutedTextColor(),
                     )
                 }
                 rows.forEachIndexed { index, row ->
@@ -172,6 +174,8 @@ internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Mod
             is SeekBarPreference -> RangePreferenceDialog(dialog, dismiss)
             is ConfirmDeleteOscPreference -> AlertDialog(
                 onDismissRequest = dismiss,
+                titleContentColor = remoteTextColor(),
+                textContentColor = remoteMutedTextColor(),
                 title = { Text(dialog.dialogTitle.toString()) },
                 text = { Text(dialog.dialogMessage.toString()) },
                 confirmButton = {
@@ -255,6 +259,8 @@ private fun ListPreferenceDialog(preference: ListPreference, dismiss: () -> Unit
     val values = preference.entryValues.orEmpty()
     AlertDialog(
         onDismissRequest = dismiss,
+        titleContentColor = remoteTextColor(),
+        textContentColor = remoteMutedTextColor(),
         title = { Text((preference.dialogTitle ?: preference.title).toString()) },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp).selectableGroup()) {
@@ -291,6 +297,8 @@ private fun RangePreferenceDialog(preference: SeekBarPreference, dismiss: () -> 
     var value by remember(preference) { mutableIntStateOf(preference.progress.coerceIn(min, max)) }
     AlertDialog(
         onDismissRequest = dismiss,
+        titleContentColor = remoteTextColor(),
+        textContentColor = remoteMutedTextColor(),
         title = { Text((preference.dialogTitle ?: preference.title).toString()) },
         text = {
             Column {

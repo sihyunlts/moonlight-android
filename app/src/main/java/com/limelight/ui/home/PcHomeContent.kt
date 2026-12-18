@@ -28,7 +28,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +62,8 @@ import com.limelight.ui.theme.RemoteNavigation
 import com.limelight.ui.theme.RemoteScaffold
 import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteRowColors
+import com.limelight.ui.theme.remoteMutedTextColor
 import com.limelight.ui.theme.remoteRowColor
 import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
@@ -221,7 +222,7 @@ private fun DeviceList(devices: DeviceListState, actions: PcHomeContent.Actions,
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 306.dp),
                 modifier = Modifier.widthIn(max = 1040.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -252,7 +253,7 @@ private fun HostCard(host: Host, actions: PcHomeContent.Actions) {
                 onLongClick = { expanded = true },
                 onLongClickLabel = stringResource(R.string.pc_home_manage, host.name),
             ),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            colors = remoteRowColors(container = Color.Transparent),
             headlineContent = {
                 Text(host.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             },
@@ -262,7 +263,7 @@ private fun HostCard(host: Host, actions: PcHomeContent.Actions) {
                     painterResource(R.drawable.ic_computer),
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
-                    tint = if (online) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (online) MaterialTheme.colorScheme.primary else remoteMutedTextColor(),
                 )
             },
             trailingContent = {

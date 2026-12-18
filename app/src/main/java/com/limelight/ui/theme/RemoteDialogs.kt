@@ -85,6 +85,8 @@ fun RemoteDialogHost(dialogs: RemoteDialogs, onHelp: () -> Unit) {
     val progress = prompt.progressKey != null
     val close = { dialogs.remove(prompt) }
     AlertDialog(
+        titleContentColor = remoteTextColor(),
+        textContentColor = remoteMutedTextColor(),
         onDismissRequest = {
             if (prompt.cancelable) {
                 close()
