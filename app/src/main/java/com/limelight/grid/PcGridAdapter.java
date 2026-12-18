@@ -16,6 +16,18 @@ import java.util.Collections;
 import java.util.Comparator;
 
 public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
+    private boolean initialHostsLoaded;
+
+    public boolean isInitialHostsLoaded() {
+        return initialHostsLoaded;
+    }
+
+    public void markInitialHostsLoaded() {
+        if (!initialHostsLoaded) {
+            initialHostsLoaded = true;
+            notifyDataSetChanged();
+        }
+    }
 
     public PcGridAdapter(Context context, PreferenceConfiguration prefs) {
         super(context, getLayoutIdForPreferences(prefs));

@@ -82,7 +82,7 @@ object PcHomeContent {
             id = R.id.home_compose_view
             setContent {
                 RemoteTheme {
-                    RemoteHome(activity, rememberHosts(adapter), actions)
+                    RemoteHome(activity, rememberDeviceList(adapter), actions)
                     RemoteDialogHost(dialogs) { HelpLauncher.launchTroubleshooting(activity) }
                 }
             }
@@ -107,28 +107,33 @@ private fun snapshotHosts(adapter: PcGridAdapter): List<Host> =
         )
     }
 
+private data class DeviceListState(val hosts: List<Host>, val initialHostsLoaded: Boolean)
+
+private fun snapshotDeviceList(adapter: PcGridAdapter) =
+    DeviceListState(snapshotHosts(adapter), adapter.isInitialHostsLoaded)
+
 @Composable
-private fun rememberHosts(adapter: PcGridAdapter): List<Host> {
-    var hosts by remember(adapter) { mutableStateOf(snapshotHosts(adapter)) }
+private fun rememberDeviceList(adapter: PcGridAdapter): DeviceListState {
+    var deviceList by remember(adapter) { mutableStateOf(snapshotDeviceList(adapter)) }
     DisposableEffect(adapter) {
         val observer = object : DataSetObserver() {
             override fun onChanged() {
-                hosts = snapshotHosts(adapter)
+                deviceList = snapshotDeviceList(adapter)
             }
             override fun onInvalidated() {
-                hosts = emptyList()
+                deviceList = DeviceListState(emptyList(), initialHostsLoaded = false)
             }
         }
         adapter.registerDataSetObserver(observer)
-        hosts = snapshotHosts(adapter)
+        deviceList = snapshotDeviceList(adapter)
         onDispose { adapter.unregisterDataSetObserver(observer) }
     }
-    return hosts
+    return deviceList
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RemoteHome(activity: Activity, hosts: List<Host>, actions: PcHomeContent.Actions) {
+private fun RemoteHome(activity: Activity, devices: DeviceListState, actions: PcHomeContent.Actions) {
     var settingsSelected by rememberSaveable { mutableStateOf(false) }
     val savedTabs = rememberSaveableStateHolder()
     var previousLanguage by rememberSaveable {
@@ -190,15 +195,16 @@ private fun RemoteHome(activity: Activity, hosts: List<Host>, actions: PcHomeCon
             }
         } else {
             savedTabs.SaveableStateProvider("devices") {
-                DeviceList(hosts, actions, Modifier.padding(innerPadding))
+                DeviceList(devices, actions, Modifier.padding(innerPadding))
             }
         }
     }
 }
 
 @Composable
-private fun DeviceList(hosts: List<Host>, actions: PcHomeContent.Actions, modifier: Modifier) {
-    if (hosts.isEmpty()) {
+private fun DeviceList(devices: DeviceListState, actions: PcHomeContent.Actions, modifier: Modifier) {
+    if (devices.hosts.isEmpty()) {
+        if (!devices.initialHostsLoaded) return
         Box(modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             Row(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -218,7 +224,7 @@ private fun DeviceList(hosts: List<Host>, actions: PcHomeContent.Actions, modifi
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(hosts, key = Host::uuid) { HostCard(it, actions) }
+                items(devices.hosts, key = Host::uuid) { HostCard(it, actions) }
             }
         }
     }

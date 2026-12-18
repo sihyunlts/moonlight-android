@@ -354,6 +354,8 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                     }
                 }
             });
+            // startPolling reports the stored hosts synchronously. Queue this after their UI updates.
+            runOnUiThread(pcGridAdapter::markInitialHostsLoaded);
             runningPolling = true;
         }
     }
