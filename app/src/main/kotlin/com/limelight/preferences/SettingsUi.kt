@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -207,16 +211,41 @@ private fun PreferenceRow(
     val labelModifier = if (data.enabled) Modifier else Modifier.alpha(0.38f)
     // The pinned Material3 ListItem has no shape parameter. Clip before
     // attaching the interaction to contain the stock ripple in the segment.
+    val rowColors = remoteRowColors()
     ListItem(
         modifier = Modifier.heightIn(min = 72.dp).clip(remoteRowShape(first, last)).then(interaction),
-        colors = remoteRowColors(),
+        colors = rowColors,
         headlineContent = { Text(data.title, modifier = labelModifier) },
         supportingContent = if (data.summary.isBlank()) null else {
             { Text(data.summary, modifier = labelModifier) }
         },
         trailingContent = if (checked == null) null else {
-            { Switch(checked = checked, onCheckedChange = null, enabled = data.enabled) }
+            {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = data.enabled,
+                    colors = if (data.enabled) SwitchDefaults.colors()
+                    else disabledSwitchColors(rowColors.containerColor),
+                )
+            }
         },
+    )
+}
+
+@Composable
+private fun disabledSwitchColors(rowColor: Color): SwitchColors {
+    // Android 17 SettingsLib tints the disabled track over the preference
+    // background and then the thumb over that track, not over the base surface.
+    val scheme = MaterialTheme.colorScheme
+    val checkedTrack = scheme.onSurface.copy(alpha = 0.12f).compositeOver(rowColor)
+    val uncheckedTrack = scheme.surfaceContainerHighest.copy(alpha = 0.12f).compositeOver(rowColor)
+    return SwitchDefaults.colors(
+        disabledCheckedTrackColor = checkedTrack,
+        disabledCheckedThumbColor = scheme.surface.copy(alpha = 0.38f).compositeOver(checkedTrack),
+        disabledUncheckedTrackColor = uncheckedTrack,
+        disabledUncheckedThumbColor = scheme.outline.copy(alpha = 0.38f).compositeOver(uncheckedTrack),
+        disabledUncheckedBorderColor = scheme.onSurface.copy(alpha = 0.12f).compositeOver(rowColor),
     )
 }
 
