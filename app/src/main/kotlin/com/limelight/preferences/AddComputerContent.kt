@@ -15,13 +15,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.ui.theme.RemoteDialogHost
 import com.limelight.ui.theme.RemoteDialogs
+import com.limelight.ui.theme.RemoteScaffold
+import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
 import com.limelight.utils.HelpLauncher
 
@@ -59,7 +58,6 @@ internal object AddComputerContent {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddComputerScreen(submit: AddComputerContent.Submit, onBack: () -> Unit) {
     var address by rememberSaveable { mutableStateOf("") }
@@ -73,8 +71,8 @@ private fun AddComputerScreen(submit: AddComputerContent.Submit, onBack: () -> U
             submit.add(host)
         }
     }
-    Scaffold(topBar = {
-        TopAppBar(
+    RemoteScaffold(topBar = {
+        RemoteTopAppBar(
             title = { Text(stringResource(R.string.title_add_pc)) },
             navigationIcon = {
                 IconButton(onClick = onBack) {

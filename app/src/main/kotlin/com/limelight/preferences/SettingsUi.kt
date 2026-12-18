@@ -2,7 +2,6 @@ package com.limelight.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,21 +15,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +59,11 @@ import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
 import androidx.preference.TwoStatePreference
 import com.limelight.R
+import com.limelight.ui.theme.RemoteScaffold
+import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteRowColors
+import com.limelight.ui.theme.remoteRowShape
 import kotlin.math.roundToInt
 
 internal class SettingsUi(context: Context, private val onBack: Runnable) {
@@ -89,11 +87,10 @@ internal class SettingsUi(context: Context, private val onBack: Runnable) {
 private fun PreferenceGroup.children() =
     (0 until preferenceCount).map(::getPreference).filter(Preference::isVisible)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StandaloneSettings(screen: PreferenceScreen?, onBack: () -> Unit) {
-    Scaffold(topBar = {
-        TopAppBar(
+    RemoteScaffold(topBar = {
+        RemoteTopAppBar(
             title = { Text(stringResource(R.string.desktop_settings_title)) },
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -125,11 +122,11 @@ internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Mod
     // AOSP SettingsLib android-17.0.0_r1: grouped preference backgrounds,
     // 16 dp list inset and 2 dp item decoration, with no line dividers.
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        sections.forEach { (title, rows) ->
+        sections.forEachIndexed { sectionIndex, (title, rows) ->
             if (rows.isNotEmpty()) {
                 item {
                     Text(
@@ -141,7 +138,11 @@ internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Mod
                     )
                 }
                 rows.forEachIndexed { index, row ->
-                    item {
+                    val rowKey = row.preference.key ?: "preference:$sectionIndex:$index"
+                    // The pinned Switch thumb keeps its animation state when a lazy slot
+                    // is recycled. Reuse it only for the same preference, while keeping
+                    // the same node to animate deliberate changes to its checked value.
+                    item(key = rowKey, contentType = if (row.checked != null) rowKey else null) {
                         PreferenceRow(row, first = index == 0, last = index == rows.lastIndex) {
                             val preference = row.preference
                             when {
@@ -206,12 +207,9 @@ private fun PreferenceRow(
     val labelModifier = if (data.enabled) Modifier else Modifier.alpha(0.38f)
     // The pinned Material3 ListItem has no shape parameter. Clip before
     // attaching the interaction to contain the stock ripple in the segment.
-    val top = if (first) 20.dp else 4.dp
-    val bottom = if (last) 20.dp else 4.dp
-    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     ListItem(
-        modifier = Modifier.heightIn(min = 72.dp).clip(shape).then(interaction),
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        modifier = Modifier.heightIn(min = 72.dp).clip(remoteRowShape(first, last)).then(interaction),
+        colors = remoteRowColors(),
         headlineContent = { Text(data.title, modifier = labelModifier) },
         supportingContent = if (data.summary.isBlank()) null else {
             { Text(data.summary, modifier = labelModifier) }

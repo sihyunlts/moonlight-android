@@ -21,18 +21,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +60,10 @@ import com.limelight.preferences.StreamSettings
 import com.limelight.ui.theme.RemoteDialogs
 import com.limelight.ui.theme.RemoteDialogHost
 import com.limelight.ui.theme.RemoteNavigation
+import com.limelight.ui.theme.RemoteScaffold
+import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
 
 object PcHomeContent {
@@ -131,7 +132,6 @@ private fun rememberDeviceList(adapter: PcGridAdapter): DeviceListState {
     return deviceList
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RemoteHome(activity: Activity, devices: DeviceListState, actions: PcHomeContent.Actions) {
     var settingsSelected by rememberSaveable { mutableStateOf(false) }
@@ -149,9 +149,9 @@ private fun RemoteHome(activity: Activity, devices: DeviceListState, actions: Pc
     }
     BackHandler(enabled = settingsSelected, onBack = showDevices)
 
-    Scaffold(
+    RemoteScaffold(
         topBar = {
-            TopAppBar(
+            RemoteTopAppBar(
                 title = {
                     Text(stringResource(if (settingsSelected) R.string.desktop_settings_title else R.string.remote_home_title))
                 },
@@ -241,7 +241,10 @@ private fun HostCard(host: Host, actions: PcHomeContent.Actions) {
         ComputerDetails.State.OFFLINE -> R.string.pcview_menu_header_offline
         else -> R.string.pcview_menu_header_unknown
     }
-    Card {
+    Card(
+        shape = remoteRowShape(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+    ) {
         ListItem(
             modifier = Modifier.combinedClickable(
                 onClick = { if (online) actions.onOpen(host.uuid) else expanded = true },

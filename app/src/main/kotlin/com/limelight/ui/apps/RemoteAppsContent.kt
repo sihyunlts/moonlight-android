@@ -4,25 +4,24 @@ import android.app.Activity
 import android.database.DataSetObserver
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +43,11 @@ import com.limelight.R
 import com.limelight.grid.AppGridAdapter
 import com.limelight.ui.theme.RemoteDialogHost
 import com.limelight.ui.theme.RemoteDialogs
+import com.limelight.ui.theme.RemoteScaffold
+import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteRowColors
+import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
 import java.util.Locale
 
@@ -111,7 +115,6 @@ private fun rememberEntries(adapter: AppGridAdapter?): List<Entry> {
 
 private val desktopNames = setOf("desktop", "remote desktop", "macos desktop", "데스크톱", "원격 데스크톱")
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppsScreen(
     computerName: String?,
@@ -123,9 +126,9 @@ private fun AppsScreen(
 ) {
     val desktop = entries.firstOrNull { !it.hidden && it.title.trim().lowercase(Locale.ROOT) in desktopNames }
     val otherApps = entries.filter { it.id != desktop?.id }
-    Scaffold(
+    RemoteScaffold(
         topBar = {
-            TopAppBar(
+            RemoteTopAppBar(
                 title = {
                     Text(
                         computerName ?: stringResource(R.string.remote_apps_title),
@@ -144,7 +147,8 @@ private fun AppsScreen(
         Box(Modifier.fillMaxSize().padding(insets), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (desktop != null) {
                     item(key = desktop.id) { AppEntry(desktop, actions, desktop = true) }
@@ -153,12 +157,14 @@ private fun AppsScreen(
                     item {
                         Text(
                             stringResource(if (showHidden) R.string.remote_apps_all_title else R.string.remote_apps_title),
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
+                            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
                                 .semantics { heading() },
                             style = MaterialTheme.typography.titleSmall,
                         )
                     }
-                    items(otherApps, key = Entry::id) { AppEntry(it, actions) }
+                    itemsIndexed(otherApps, key = { _, entry -> entry.id }) { index, entry ->
+                        AppEntry(entry, actions, first = index == 0, last = index == otherApps.lastIndex)
+                    }
                 } else if (loaded && desktop == null) {
                     item {
                         Text(stringResource(R.string.remote_apps_empty), Modifier.padding(16.dp))
@@ -170,7 +176,13 @@ private fun AppsScreen(
 }
 
 @Composable
-private fun AppEntry(entry: Entry, actions: RemoteAppsContent.Actions, desktop: Boolean = false) {
+private fun AppEntry(
+    entry: Entry,
+    actions: RemoteAppsContent.Actions,
+    desktop: Boolean = false,
+    first: Boolean = true,
+    last: Boolean = true,
+) {
     var expanded by remember { mutableStateOf(false) }
     val open = { if (!actions.openApp(entry.id)) expanded = true }
     val status = when {
@@ -178,8 +190,11 @@ private fun AppEntry(entry: Entry, actions: RemoteAppsContent.Actions, desktop: 
         entry.hidden -> R.string.remote_apps_hidden
         else -> null
     }
+    val segment = Modifier.heightIn(min = 72.dp).clip(remoteRowShape(first, last))
     if (desktop) {
         ListItem(
+            modifier = segment,
+            colors = remoteRowColors(),
             headlineContent = {
                 Button(onClick = open) { Text(stringResource(R.string.remote_apps_open_desktop)) }
             },
@@ -189,7 +204,8 @@ private fun AppEntry(entry: Entry, actions: RemoteAppsContent.Actions, desktop: 
     } else {
         ListItem(
             headlineContent = { Text(entry.title) },
-            modifier = Modifier.clickable(onClick = open),
+            modifier = segment.clickable(onClick = open),
+            colors = remoteRowColors(),
             supportingContent = status?.let { { Text(stringResource(it)) } },
             trailingContent = { AppMenu(entry, actions, expanded) { expanded = it } },
         )
