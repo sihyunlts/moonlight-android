@@ -1,5 +1,7 @@
 package com.limelight.ui.theme
 
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,10 +12,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-// AOSP Android 17 SettingsLib separates the page background from the brighter
-// row surfaces; all phone screens share the same roles from our dynamic palette.
+// AOSP Android 17 Theme.Settings.Home.Expressive points colorBackground to
+// SettingsLib's SurfaceContainer, which aliases these Android dynamic colors.
+@Composable
+internal fun remotePageColor(): Color {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val color = if (isSystemInDarkTheme()) android.R.color.system_surface_container_dark
+                    else android.R.color.system_surface_container_light
+        return Color(LocalContext.current.getColor(color))
+    }
+    // Before the OS exposed these roles, Material provides a compatible palette.
+    return MaterialTheme.colorScheme.surfaceContainer
+}
+
 @Composable
 fun RemoteScaffold(
     topBar: @Composable () -> Unit,
@@ -21,7 +36,7 @@ fun RemoteScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = remotePageColor(),
         topBar = topBar,
         bottomBar = bottomBar,
         content = content,
@@ -35,7 +50,7 @@ fun RemoteTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val background = MaterialTheme.colorScheme.surfaceContainerLow
+    val background = remotePageColor()
     TopAppBar(
         title = title,
         navigationIcon = navigationIcon,

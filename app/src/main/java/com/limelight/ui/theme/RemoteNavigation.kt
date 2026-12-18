@@ -1,7 +1,6 @@
 package com.limelight.ui.theme
 
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
@@ -20,7 +19,7 @@ fun RemoteNavigation(
     NavigationBar(
         // The tab bar is app navigation, but its surface can continue into the
         // transparent system navigation area without a separate tonal strip.
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = remotePageColor(),
         tonalElevation = 0.dp,
     ) {
         NavigationBarItem(
