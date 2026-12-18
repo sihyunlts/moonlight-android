@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,7 +66,6 @@ import com.limelight.ui.theme.RemoteTheme
 import com.limelight.ui.theme.remoteRowColors
 import com.limelight.ui.theme.remoteMutedTextColor
 import com.limelight.ui.theme.remoteRowColor
-import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
 
 object PcHomeContent {
@@ -154,6 +154,7 @@ private fun RemoteHome(activity: Activity, devices: DeviceListState, actions: Pc
     RemoteScaffold(
         topBar = {
             RemoteTopAppBar(
+                titleStartPadding = 8.dp,
                 title = {
                     Text(stringResource(if (settingsSelected) R.string.desktop_settings_title else R.string.remote_home_title))
                 },
@@ -244,7 +245,7 @@ private fun HostCard(host: Host, actions: PcHomeContent.Actions) {
         else -> R.string.pcview_menu_header_unknown
     }
     Card(
-        shape = remoteRowShape(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = remoteRowColor()),
     ) {
         ListItem(
