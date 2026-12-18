@@ -11,6 +11,7 @@ public class StreamConfiguration {
     public static final int STREAM_CFG_AUTO = 2;
     
     private NvApp app;
+    private boolean preserveExistingSession;
     private int width, height;
     private int refreshRate;
     private int launchRefreshRate;
@@ -37,6 +38,11 @@ public class StreamConfiguration {
             return this;
         }
         
+        public StreamConfiguration.Builder setPreserveExistingSession(boolean preserve) {
+            config.preserveExistingSession = preserve;
+            return this;
+        }
+
         public StreamConfiguration.Builder setRemoteConfiguration(int remote) {
             config.remote = remote;
             return this;
@@ -150,6 +156,10 @@ public class StreamConfiguration {
         this.attachedGamepadMask = 0;
     }
     
+    public boolean shouldPreserveExistingSession() {
+        return preserveExistingSession;
+    }
+
     public int getWidth() {
         return width;
     }

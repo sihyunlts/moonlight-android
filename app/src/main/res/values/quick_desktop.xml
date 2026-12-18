@@ -1,0 +1,6 @@
+<resources>
+    <string name="quick_desktop_loading">Looking for Desktop…</string>
+    <string name="quick_desktop_missing">This computer does not offer a Desktop entry. Use View All Apps in the computer menu.</string>
+    <string name="quick_desktop_lookup_failed">Couldn’t load the app list from this computer. Check the connection and try again.</string>
+    <string name="quick_desktop_host_busy">Another app is already streaming. Use the computer menu to manage that session.</string>
+</resources>

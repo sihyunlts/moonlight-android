@@ -184,6 +184,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
     public static final String EXTRA_PC_UUID = "UUID";
     public static final String EXTRA_PC_NAME = "PcName";
     public static final String EXTRA_APP_HDR = "HDR";
+    public static final String EXTRA_PRESERVE_EXISTING_SESSION = "PreserveExistingSession";
     public static final String EXTRA_SERVER_CERT = "ServerCert";
 
     @Override
@@ -474,6 +475,7 @@ public class Game extends Activity implements SurfaceHolder.Callback,
                 .setLaunchRefreshRate(prefConfig.fps)
                 .setRefreshRate(chosenFrameRate)
                 .setApp(app)
+                .setPreserveExistingSession(getIntent().getBooleanExtra(EXTRA_PRESERVE_EXISTING_SESSION, false))
                 .setBitrate(prefConfig.bitrate)
                 .setEnableSops(prefConfig.enableSops)
                 .enableLocalAudioPlayback(prefConfig.playHostAudio)

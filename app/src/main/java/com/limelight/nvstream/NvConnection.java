@@ -29,6 +29,7 @@ import javax.crypto.SecretKey;
 import org.xmlpull.v1.XmlPullParserException;
 
 import com.limelight.LimeLog;
+import com.limelight.R;
 import com.limelight.nvstream.av.audio.AudioRenderer;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -315,6 +316,9 @@ public class NvConnection {
                         context.connListener.displayMessage("Failed to resume existing session");
                         return false;
                     }
+                } else if (context.streamConfig.shouldPreserveExistingSession()) {
+                    context.connListener.displayMessage(appContext.getString(R.string.quick_desktop_host_busy));
+                    return false;
                 } else {
                     return quitAndLaunch(h, context);
                 }

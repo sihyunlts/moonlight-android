@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.limelight.AppView
 import com.limelight.R
 import com.limelight.grid.AppGridAdapter
+import com.limelight.nvstream.http.DesktopAppMatcher
 import com.limelight.ui.theme.RemoteDialogHost
 import com.limelight.ui.theme.RemoteDialogs
 import com.limelight.ui.theme.RemoteScaffold
@@ -47,7 +48,6 @@ import com.limelight.ui.theme.RemoteTheme
 import com.limelight.ui.theme.remoteRowColors
 import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
-import java.util.Locale
 
 class RemoteAppsContent(
     activity: Activity,
@@ -110,8 +110,6 @@ private fun rememberEntries(adapter: AppGridAdapter?): List<Entry> {
     return entries
 }
 
-private val desktopNames = setOf("desktop", "remote desktop", "macos desktop", "데스크톱", "원격 데스크톱")
-
 @Composable
 private fun AppsScreen(
     computerName: String?,
@@ -120,7 +118,8 @@ private fun AppsScreen(
     actions: RemoteAppsContent.Actions,
     onBack: () -> Unit,
 ) {
-    val desktop = entries.firstOrNull { !it.hidden && it.title.trim().lowercase(Locale.ROOT) in desktopNames }
+    val desktop = entries.asSequence().filter { !it.hidden && DesktopAppMatcher.matches(it.title) }
+        .minByOrNull { if (DesktopAppMatcher.isDefaultName(it.title)) 0 else 1 }
     val ordered = if (desktop == null) entries else listOf(desktop) + entries.filter { it.id != desktop.id }
     RemoteScaffold(
         topBar = {

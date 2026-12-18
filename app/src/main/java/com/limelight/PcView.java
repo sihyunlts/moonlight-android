@@ -11,6 +11,7 @@ import com.limelight.computers.ComputerManagerService;
 import com.limelight.grid.PcGridAdapter;
 import com.limelight.grid.assets.DiskAssetLoader;
 import com.limelight.nvstream.http.ComputerDetails;
+import com.limelight.nvstream.http.DesktopAppMatcher;
 import com.limelight.nvstream.http.NvApp;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.http.PairingManager;
@@ -75,6 +76,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
 
     private RelativeLayout noPcFoundLayout;
     private boolean usingComposeHome;
+    private Object quickDesktopRequest;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -162,7 +164,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                 public void onOpen(String uuid) {
                     ComputerObject computer = findComputer(uuid);
                     if (computer != null) {
-                        openComputer(computer.details);
+                        openComputer(computer.details, true);
                     }
                 }
 
@@ -250,15 +252,74 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
         return null;
     }
 
-    private void openComputer(ComputerDetails computer) {
+    private void openComputer(ComputerDetails computer, boolean launchDesktop) {
         if (computer.state != ComputerDetails.State.ONLINE) {
             return;
         }
         if (computer.pairState != PairState.PAIRED) {
-            doPair(computer);
+            doPair(computer, launchDesktop);
+        } else if (launchDesktop) {
+            openDesktop(computer);
         } else {
             doAppList(computer, false, false);
         }
+    }
+
+    private void openDesktop(ComputerDetails computer) {
+        if (quickDesktopRequest != null || !inForeground || isFinishing() || isDestroyed()) {
+            return;
+        }
+
+        final ComputerManagerService.ComputerManagerBinder binder = managerBinder;
+        if (binder == null) {
+            Toast.makeText(this, R.string.error_manager_not_running, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        // Pairing invalidates reachability until the next poll, but the verified address
+        // remains usable. Never start from an offline entry or without an address.
+        if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
+            Toast.makeText(this, R.string.pair_pc_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        final ComputerDetails host = new ComputerDetails(computer);
+        final Object request = new Object();
+        quickDesktopRequest = request;
+        Toast.makeText(this, R.string.quick_desktop_loading, Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            NvApp desktop = null;
+            int failureMessage = R.string.quick_desktop_missing;
+            try {
+                NvHTTP http = new NvHTTP(ServerHelper.getCurrentAddressFromComputer(host),
+                        host.httpsPort, binder.getUniqueId(), host.serverCert,
+                        PlatformBinding.getCryptoProvider(PcView.this));
+                // Fetch from the host, not the disk cache: an app may have changed ID
+                // or been removed since the last time the app list was opened.
+                desktop = DesktopAppMatcher.find(http.getAppList());
+            } catch (IOException | XmlPullParserException e) {
+                LimeLog.warning("Desktop lookup failed: " + e);
+                failureMessage = R.string.quick_desktop_lookup_failed;
+            }
+
+            final NvApp app = desktop;
+            final int error = failureMessage;
+            runOnUiThread(() -> {
+                if (quickDesktopRequest != request) {
+                    return;
+                }
+                quickDesktopRequest = null;
+                if (!inForeground || isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (app == null || app.getAppId() == 0) {
+                    Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                startActivity(ServerHelper.createStartIntent(this, app, host, binder)
+                        .putExtra(Game.EXTRA_PRESERVE_EXISTING_SESSION, true));
+            });
+        }, "Desktop lookup").start();
     }
 
     @Override
@@ -396,6 +457,8 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
         super.onPause();
 
         inForeground = false;
+        // Discard an asynchronous lookup instead of launching a stream after navigation.
+        quickDesktopRequest = null;
         stopComputerUpdates(false);
     }
 
@@ -479,7 +542,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
         startComputerUpdates();
     }
 
-    private void doPair(final ComputerDetails computer) {
+    private void doPair(final ComputerDetails computer, final boolean launchDesktop) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             Toast.makeText(PcView.this, getResources().getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show();
             return;
@@ -539,7 +602,8 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                             success = true;
 
                             // Pin this certificate for later HTTPS use
-                            managerBinder.getComputer(computer.uuid).serverCert = pm.getPairedCert();
+                            computer.serverCert = pm.getPairedCert();
+                            managerBinder.getComputer(computer.uuid).serverCert = computer.serverCert;
 
                             // Invalidate reachability information after pairing to force
                             // a refresh before reading pair state again
@@ -571,11 +635,13 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                             Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
                         }
 
-                        if (toastSuccess) {
-                            // Open the app list after a successful pairing attempt
+                        if (toastSuccess && launchDesktop) {
+                            // The home remains visible during lookup and on failure.
+                            startComputerUpdates();
+                            openDesktop(computer);
+                        } else if (toastSuccess) {
                             doAppList(computer, true, false);
-                        }
-                        else {
+                        } else {
                             // Start polling again if we're still in the foreground
                             startComputerUpdates();
                         }
@@ -701,7 +767,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
     private boolean handleComputerAction(final ComputerObject computer, int actionId) {
         switch (actionId) {
             case PAIR_ID:
-                doPair(computer.details);
+                doPair(computer.details, false);
                 return true;
 
             case UNPAIR_ID:
@@ -856,7 +922,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                     // Open the context menu if a PC is offline or refreshing
                     openContextMenu(arg1);
                 } else {
-                    openComputer(computer.details);
+                    openComputer(computer.details, false);
                 }
             }
         });
