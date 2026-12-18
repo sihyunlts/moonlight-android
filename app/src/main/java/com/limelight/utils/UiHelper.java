@@ -126,6 +126,13 @@ public class UiHelper {
         }
     }
 
+    public static boolean usePhoneUi(Activity activity) {
+        UiModeManager modes = (UiModeManager) activity.getSystemService(Context.UI_MODE_SERVICE);
+        return (modes == null || modes.getCurrentModeType() != android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
+                && !activity.getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+                && !activity.getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+    }
+
     public static void prepareComposeWindow(androidx.activity.ComponentActivity activity) {
         setGameModeStatus(activity, false, false);
         androidx.activity.EdgeToEdge.enable(activity);

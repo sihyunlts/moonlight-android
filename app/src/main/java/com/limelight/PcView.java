@@ -32,9 +32,7 @@ import com.limelight.utils.UiHelper;
 
 import android.app.ActivityManager;
 import android.app.Service;
-import android.app.UiModeManager;
 import android.content.ComponentName;
-import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
@@ -145,12 +143,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
         androidx.preference.PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
         pcGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));
 
-        UiModeManager modeManager = (UiModeManager) getSystemService(UI_MODE_SERVICE);
-        boolean isTv = modeManager != null
-                && modeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
-        usingComposeHome = !isTv
-                && !getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
-                && !getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+        usingComposeHome = UiHelper.usePhoneUi(this);
         if (usingComposeHome) {
             UiHelper.prepareComposeWindow(this);
             noPcFoundLayout = null;
@@ -469,7 +462,8 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
             if (computer.nvidiaServer) {
                 actions.add(new PcHomeContent.MenuAction(GAMESTREAM_EOL_ID, R.string.pcview_menu_eol));
             }
-            actions.add(new PcHomeContent.MenuAction(FULL_APP_LIST_ID, R.string.pcview_menu_app_list));
+            actions.add(new PcHomeContent.MenuAction(FULL_APP_LIST_ID,
+                    usingComposeHome ? R.string.remote_apps_show_all : R.string.pcview_menu_app_list));
         }
         actions.add(new PcHomeContent.MenuAction(TEST_NETWORK_ID, R.string.pcview_menu_test_network));
         actions.add(new PcHomeContent.MenuAction(DELETE_ID, R.string.pcview_menu_delete_pc));

@@ -33,19 +33,21 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     private final ComputerDetails computer;
     private final String uniqueId;
     private final boolean showHiddenApps;
+    private final boolean loadArtwork;
 
     private CachedAppAssetLoader loader;
     private Set<Integer> hiddenAppIds = new HashSet<>();
     private ArrayList<AppView.AppObject> allApps = new ArrayList<>();
 
-    public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps) {
+    public AppGridAdapter(Context context, PreferenceConfiguration prefs, ComputerDetails computer, String uniqueId, boolean showHiddenApps, boolean loadArtwork) {
         super(context, getLayoutIdForPreferences(prefs));
 
         this.computer = computer;
         this.uniqueId = uniqueId;
         this.showHiddenApps = showHiddenApps;
 
-        updateLayoutWithPreferences(context, prefs);
+        this.loadArtwork = loadArtwork;
+        if (loadArtwork) updateLayoutWithPreferences(context, prefs);
     }
 
     public void updateHiddenApps(Set<Integer> newHiddenAppIds, boolean hideImmediately) {
@@ -116,6 +118,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
     }
 
     public void cancelQueuedOperations() {
+        if (loader == null) return;
         loader.cancelForegroundLoads();
         loader.cancelBackgroundLoads();
         loader.freeCacheMemory();
@@ -141,7 +144,7 @@ public class AppGridAdapter extends GenericGridAdapter<AppView.AppObject> {
         // Add the app to the adapter data if it's not hidden
         if (showHiddenApps || !app.isHidden) {
             // Queue a request to fetch this bitmap into cache
-            loader.queueCacheLoad(app.app);
+            if (loadArtwork) loader.queueCacheLoad(app.app);
 
             // Add the app to our sorted list
             itemList.add(app);

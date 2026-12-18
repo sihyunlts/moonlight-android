@@ -2,6 +2,7 @@ package com.limelight;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -15,6 +16,8 @@ import com.limelight.nvstream.http.PairingManager;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
+import com.limelight.ui.apps.RemoteAppsContent;
+import com.limelight.ui.theme.RemoteDialogs;
 import com.limelight.utils.CacheHelper;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
@@ -22,7 +25,6 @@ import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.SpinnerDialog;
 import com.limelight.utils.UiHelper;
 
-import android.app.Activity;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -47,9 +49,18 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
+import androidx.activity.ComponentActivity;
+
 import org.xmlpull.v1.XmlPullParserException;
 
-public class AppView extends Activity implements AdapterFragmentCallbacks {
+public class AppView extends ComponentActivity implements AdapterFragmentCallbacks, RemoteDialogs.Owner, RemoteAppsContent.Actions {
+    private RemoteAppsContent remoteApps;
+    private RemoteDialogs dialogs;
+
+    @Override
+    public RemoteDialogs getRemoteDialogs() {
+        return dialogs;
+    }
     private AppGridAdapter appGridAdapter;
     private String uuidString;
     private ShortcutHelper shortcutHelper;
@@ -106,7 +117,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                         appGridAdapter = new AppGridAdapter(AppView.this,
                                 PreferenceConfiguration.readPreferences(AppView.this),
                                 computer, localBinder.getUniqueId(),
-                                showHiddenApps);
+                                showHiddenApps, remoteApps == null);
                     } catch (Exception e) {
                         e.printStackTrace();
                         finish();
@@ -133,6 +144,11 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                         @Override
                         public void run() {
                             if (isFinishing() || isChangingConfigurations()) {
+                                return;
+                            }
+
+                            if (remoteApps != null) {
+                                remoteApps.bindAdapter(appGridAdapter);
                                 return;
                             }
 
@@ -163,7 +179,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         // If appGridAdapter is initialized, let it know about the configuration change.
         // If not, it will pick it up when it initializes.
-        if (appGridAdapter != null) {
+        if (appGridAdapter != null && remoteApps == null) {
             // Update the app grid adapter to create grid items with the correct layout
             appGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));
 
@@ -291,14 +307,10 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         UiHelper.setLocale(this);
 
-        setContentView(R.layout.activity_app_view);
-
         // Allow floating expanded PiP overlays while browsing apps
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setShouldDockBigOverlays(false);
         }
-
-        UiHelper.notifyNewRootView(this);
 
         showHiddenApps = getIntent().getBooleanExtra(SHOW_HIDDEN_APPS_EXTRA, false);
         uuidString = getIntent().getStringExtra(UUID_EXTRA);
@@ -310,9 +322,18 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
 
         String computerName = getIntent().getStringExtra(NAME_EXTRA);
 
-        TextView label = findViewById(R.id.appListText);
         setTitle(computerName);
-        label.setText(computerName);
+        if (UiHelper.usePhoneUi(this)) {
+            dialogs = new RemoteDialogs();
+            remoteApps = new RemoteAppsContent(this, computerName, showHiddenApps, this, dialogs);
+            UiHelper.prepareComposeWindow(this);
+            setContentView(remoteApps.getView());
+        } else {
+            setContentView(R.layout.activity_app_view);
+            UiHelper.notifyNewRootView(this);
+            TextView label = findViewById(R.id.appListText);
+            label.setText(computerName);
+        }
 
         // Bind to the computer manager service
         bindService(new Intent(this, ComputerManagerService.class), serviceConnection,
@@ -361,6 +382,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     protected void onDestroy() {
         super.onDestroy();
 
+        if (dialogs != null) dialogs.clear();
         SpinnerDialog.closeDialogs(this);
         Dialog.closeDialogs();
 
@@ -439,7 +461,64 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
     public boolean onContextItemSelected(MenuItem item) {
         AdapterContextMenuInfo info = (AdapterContextMenuInfo) item.getMenuInfo();
         final AppObject app = (AppObject) appGridAdapter.getItem(info.position);
-        switch (item.getItemId()) {
+        Bitmap shortcutArt = null;
+        if (item.getItemId() == CREATE_SHORTCUT_ID) {
+            ImageView appImageView = info.targetView.findViewById(R.id.grid_image);
+            shortcutArt = ((BitmapDrawable) appImageView.getDrawable()).getBitmap();
+        }
+        return handleAppAction(app, item.getItemId(), shortcutArt) || super.onContextItemSelected(item);
+    }
+
+    private AppObject findApp(int id) {
+        if (appGridAdapter == null) return null;
+        for (int i = 0; i < appGridAdapter.getCount(); i++) {
+            AppObject app = (AppObject) appGridAdapter.getItem(i);
+            if (app.app.getAppId() == id) return app;
+        }
+        return null;
+    }
+
+    @Override
+    public boolean openApp(int id) {
+        AppObject app = findApp(id);
+        if (app == null || managerBinder == null) return false;
+        if (lastRunningAppId != 0) return false;
+        ServerHelper.doStart(this, app.app, computer, managerBinder);
+        return true;
+    }
+
+    @Override
+    public List<RemoteAppsContent.MenuAction> menuFor(int id) {
+        ArrayList<RemoteAppsContent.MenuAction> menu = new ArrayList<>();
+        AppObject app = findApp(id);
+        if (app == null) return menu;
+        if (lastRunningAppId == id) {
+            menu.add(new RemoteAppsContent.MenuAction(START_OR_RESUME_ID, R.string.applist_menu_resume));
+            menu.add(new RemoteAppsContent.MenuAction(QUIT_ID, R.string.applist_menu_quit));
+        } else if (lastRunningAppId != 0) {
+            menu.add(new RemoteAppsContent.MenuAction(START_WITH_QUIT, R.string.applist_menu_quit_and_start));
+        } else {
+            menu.add(new RemoteAppsContent.MenuAction(START_OR_RESUME_ID, R.string.remote_apps_open));
+        }
+        if (lastRunningAppId != id || app.isHidden) {
+            menu.add(new RemoteAppsContent.MenuAction(HIDE_APP_ID,
+                    app.isHidden ? R.string.remote_apps_unhide : R.string.applist_menu_hide_app));
+        }
+        menu.add(new RemoteAppsContent.MenuAction(VIEW_DETAILS_ID, R.string.applist_menu_details));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            menu.add(new RemoteAppsContent.MenuAction(CREATE_SHORTCUT_ID, R.string.applist_menu_scut));
+        }
+        return menu;
+    }
+
+    @Override
+    public void onMenuAction(int id, int actionId) {
+        AppObject app = findApp(id);
+        if (app != null && managerBinder != null) handleAppAction(app, actionId, null);
+    }
+
+    private boolean handleAppAction(AppObject app, int actionId, Bitmap shortcutArt) {
+        switch (actionId) {
             case START_WITH_QUIT:
                 // Display a confirmation dialog first
                 UiHelper.displayQuitConfirmationDialog(this, new Runnable() {
@@ -481,7 +560,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case HIDE_APP_ID:
-                if (item.isChecked()) {
+                if (app.isHidden) {
                     // Transitioning hidden to shown
                     hiddenAppIds.remove(app.app.getAppId());
                 }
@@ -493,9 +572,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             case CREATE_SHORTCUT_ID:
-                ImageView appImageView = info.targetView.findViewById(R.id.grid_image);
-                Bitmap appBits = ((BitmapDrawable)appImageView.getDrawable()).getBitmap();
-                shortcutHelper.createPinnedGameShortcut(computer, app.app, appBits, new Runnable() {
+                shortcutHelper.createPinnedGameShortcut(computer, app.app, shortcutArt, new Runnable() {
                     @Override
                     public void run() {
                         Toast.makeText(AppView.this, getResources().getString(R.string.unable_to_pin_shortcut), Toast.LENGTH_LONG).show();
@@ -504,7 +581,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 return true;
 
             default:
-                return super.onContextItemSelected(item);
+                return false;
         }
     }
 
@@ -616,6 +693,7 @@ public class AppView extends Activity implements AdapterFragmentCallbacks {
                 if (updated) {
                     appGridAdapter.notifyDataSetChanged();
                 }
+                if (remoteApps != null) remoteApps.markLoaded();
             }
         });
     }
