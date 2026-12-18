@@ -2,9 +2,11 @@ package com.limelight.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +16,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -37,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -117,20 +122,27 @@ internal fun SettingsContent(screen: PreferenceScreen?, modifier: Modifier = Mod
             section.title.toString() to section.children().map(::PreferenceRowData)
         }.orEmpty()
     }
-    LazyColumn(modifier.fillMaxSize()) {
+    // AOSP SettingsLib android-17.0.0_r1: grouped preference backgrounds,
+    // 16 dp list inset and 2 dp item decoration, with no line dividers.
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLow),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         sections.forEach { (title, rows) ->
             if (rows.isNotEmpty()) {
                 item {
                     Text(
                         text = title,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+                        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 8.dp)
                             .semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                rows.forEach { row ->
+                rows.forEachIndexed { index, row ->
                     item {
-                        PreferenceRow(row) {
+                        PreferenceRow(row, first = index == 0, last = index == rows.lastIndex) {
                             val preference = row.preference
                             when {
                                 preference is LanguagePreference && preference.openSystemSettings() -> Unit
@@ -178,7 +190,12 @@ private class PreferenceRowData(val preference: Preference) {
 }
 
 @Composable
-private fun PreferenceRow(data: PreferenceRowData, onClick: () -> Unit) {
+private fun PreferenceRow(
+    data: PreferenceRowData,
+    first: Boolean,
+    last: Boolean,
+    onClick: () -> Unit,
+) {
     val checked = data.checked
     val interaction = if (checked != null) {
         Modifier.toggleable(
@@ -187,8 +204,14 @@ private fun PreferenceRow(data: PreferenceRowData, onClick: () -> Unit) {
         )
     } else Modifier.clickable(enabled = data.enabled, role = Role.Button, onClick = onClick)
     val labelModifier = if (data.enabled) Modifier else Modifier.alpha(0.38f)
+    // The pinned Material3 ListItem has no shape parameter. Clip before
+    // attaching the interaction to contain the stock ripple in the segment.
+    val top = if (first) 20.dp else 4.dp
+    val bottom = if (last) 20.dp else 4.dp
+    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     ListItem(
-        modifier = interaction,
+        modifier = Modifier.heightIn(min = 72.dp).clip(shape).then(interaction),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
         headlineContent = { Text(data.title, modifier = labelModifier) },
         supportingContent = if (data.summary.isBlank()) null else {
             { Text(data.summary, modifier = labelModifier) }
