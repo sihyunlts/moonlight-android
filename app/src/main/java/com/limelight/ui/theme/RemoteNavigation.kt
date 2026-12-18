@@ -45,9 +45,9 @@ fun RemoteNavigation(
     val barHeight = if (LocalDensity.current.fontScale > 1.15f) 80.dp else 64.dp
     NavigationBar(
         modifier = Modifier.heightIn(max = barHeight + bottomInset),
-        // The tab bar is app navigation, but its surface can continue into the
-        // transparent system navigation area without a separate tonal strip.
-        containerColor = remotePageColor(),
+        // Pixel Clock separates the dark navigation surface from the body.
+        // Continue this surface through the transparent gesture inset.
+        containerColor = if (dark) MaterialTheme.colorScheme.surfaceContainerLow else remotePageColor(),
         tonalElevation = 0.dp,
     ) {
         NavigationBarItem(
