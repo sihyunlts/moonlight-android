@@ -1,5 +1,6 @@
 package com.limelight.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -12,6 +13,9 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -28,7 +32,12 @@ fun RemoteNavigation(
     val colors = if (dark) NavigationBarItemDefaults.colors(
         selectedIconColor = remoteTextColor(),
         selectedTextColor = remoteTextColor(),
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        // Clock's selected pill is a much darker accent than the selected icon.
+        indicatorColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Color(LocalContext.current.getColor(android.R.color.system_accent1_700))
+        } else {
+            lerp(MaterialTheme.colorScheme.primary, remotePageColor(), .62f)
+        },
         unselectedIconColor = remoteMutedTextColor(),
         unselectedTextColor = remoteMutedTextColor(),
     ) else NavigationBarItemDefaults.colors()
