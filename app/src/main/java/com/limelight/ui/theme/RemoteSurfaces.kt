@@ -16,17 +16,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-// AOSP Android 17 Theme.Settings.Home.Expressive points colorBackground to
-// SettingsLib's SurfaceContainer, which aliases these Android dynamic colors.
+// The phone Clock reference from Google Play has a tone-4 dark backdrop and
+// slightly raised rows. Keep this contrast but use the user's system palette.
 @Composable
 internal fun remotePageColor(): Color {
+    val dark = isSystemInDarkTheme()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        val color = if (isSystemInDarkTheme()) android.R.color.system_surface_container_dark
+        val color = if (dark) android.R.color.system_surface_container_lowest_dark
                     else android.R.color.system_surface_container_light
         return Color(LocalContext.current.getColor(color))
     }
-    // Before the OS exposed these roles, Material provides a compatible palette.
-    return MaterialTheme.colorScheme.surfaceContainer
+    val colors = MaterialTheme.colorScheme
+    return if (dark) colors.surfaceContainerLowest else colors.surfaceContainer
+}
+
+@Composable
+fun remoteRowColor(): Color {
+    val colors = MaterialTheme.colorScheme
+    return if (isSystemInDarkTheme()) colors.surfaceContainerLow else colors.surfaceBright
 }
 
 @Composable
@@ -63,7 +70,7 @@ fun RemoteTopAppBar(
 }
 
 @Composable
-fun remoteRowColors() = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright)
+fun remoteRowColors() = ListItemDefaults.colors(containerColor = remoteRowColor())
 
 fun remoteRowShape(first: Boolean = true, last: Boolean = true): RoundedCornerShape {
     val top = if (first) 20.dp else 4.dp

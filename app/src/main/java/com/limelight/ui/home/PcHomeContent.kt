@@ -63,6 +63,7 @@ import com.limelight.ui.theme.RemoteNavigation
 import com.limelight.ui.theme.RemoteScaffold
 import com.limelight.ui.theme.RemoteTopAppBar
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.ui.theme.remoteRowColor
 import com.limelight.ui.theme.remoteRowShape
 import com.limelight.utils.HelpLauncher
 
@@ -243,7 +244,7 @@ private fun HostCard(host: Host, actions: PcHomeContent.Actions) {
     }
     Card(
         shape = remoteRowShape(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = remoteRowColor()),
     ) {
         ListItem(
             modifier = Modifier.combinedClickable(
