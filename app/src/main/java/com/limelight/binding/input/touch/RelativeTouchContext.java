@@ -298,6 +298,12 @@ public class RelativeTouchContext implements TouchContext {
                 int deltaX = eventX - lastTouchX;
                 int deltaY = eventY - lastTouchY;
 
+                if (pointerCount != 2 && streamZoom.moveZoomedTrackpad(conn, deltaX, deltaY)) {
+                    lastTouchX = eventX;
+                    lastTouchY = eventY;
+                    return true;
+                }
+
                 // Scale the deltas based on the factors passed to our constructor
                 deltaX = (int) Math.round((double) Math.abs(deltaX) * xFactor);
                 deltaY = (int) Math.round((double) Math.abs(deltaY) * yFactor);

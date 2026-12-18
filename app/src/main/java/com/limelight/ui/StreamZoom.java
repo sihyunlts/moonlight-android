@@ -168,45 +168,50 @@ public final class StreamZoom {
 
     public void onAbsolutePointer(float x, float y, int width, int height) {
         if (width <= 0 || height <= 0) return;
+        // Direct input stays under the finger; remember the position without panning.
         cursorX = clamp(x / width, 0f, 1f);
         cursorY = clamp(y / height, 0f, 1f);
-        if (!isZoomed()) return;
-
-        float viewWidth = viewport.getWidth() - viewport.getPaddingLeft() - viewport.getPaddingRight();
-        float viewHeight = viewport.getHeight() - viewport.getPaddingTop() - viewport.getPaddingBottom();
-        float streamWidth = stream.getWidth() * zoom, streamHeight = stream.getHeight() * zoom;
-        // Keep the cursor just inside the visible region, without panning while it is
-        // comfortably on screen. At the desktop boundary apply() clamps the viewport.
-        float safeX = viewWidth * .4f, safeY = viewHeight * .4f;
-        float dx = (cursorX - centerX) * streamWidth;
-        float dy = (cursorY - centerY) * streamHeight;
-        if (Math.abs(dx) > safeX || Math.abs(dy) > safeY) {
-            centerX += (dx - clamp(dx, -safeX, safeX)) / streamWidth;
-            centerY += (dy - clamp(dy, -safeY, safeY)) / streamHeight;
-            apply();
-        }
     }
 
-    /**
-     * The streaming protocol doesn't report the host cursor position. During local
-     * zoom, turn relative packets into absolute ones so the pointer we follow is the
-     * one that the host receives, not an estimate that drifts with host acceleration.
-     */
+    public boolean moveZoomedTrackpad(NvConnection conn, int dx, int dy) {
+        if (!isZoomed()) return false;
+        if (dx == 0 && dy == 0) return true;
+        // Map finger travel back through the local zoom so it stays one-to-one on screen.
+        movePointerAndFollow(conn, dx / zoom, dy / zoom);
+        return true;
+    }
+
+    private void movePointerAndFollow(NvConnection conn, float dx, float dy) {
+        int width = stream.getWidth(), height = stream.getHeight();
+        float x = Float.isNaN(cursorX) ? centerX : cursorX;
+        float y = Float.isNaN(cursorY) ? centerY : cursorY;
+        // Keep fractional movement between packets, especially at high zoom.
+        cursorX = clamp(x + dx / width, 0f, 1f);
+        cursorY = clamp(y + dy / height, 0f, 1f);
+
+        // The protocol doesn't report the host pointer. Send an absolute position in
+        // zoomed mode so the viewport can follow the same position the host receives.
+        conn.sendMousePosition((short)Math.round(cursorX * width), (short)Math.round(cursorY * height),
+                (short)width, (short)height);
+
+        // Chrome Remote Desktop trackpad behavior: center on every move, allowing
+        // the cursor to move away from center only once the viewport hits an edge.
+        centerX = cursorX;
+        centerY = cursorY;
+        apply();
+    }
+
     public void sendRelativePointer(NvConnection conn, short dx, short dy, boolean absoluteMode) {
         if (dx == 0 && dy == 0) return;
-        int width = stream.getWidth(), height = stream.getHeight();
         if (isZoomed()) {
-            float x = Float.isNaN(cursorX) ? centerX : cursorX;
-            float y = Float.isNaN(cursorY) ? centerY : cursorY;
-            // Keep a raw normalized pointer; report the exact integer pixels sent.
-            short targetX = (short)Math.round(clamp(x * width + dx, 0, width));
-            short targetY = (short)Math.round(clamp(y * height + dy, 0, height));
-            conn.sendMousePosition(targetX, targetY, (short)width, (short)height);
-            onAbsolutePointer(targetX, targetY, width, height);
+            movePointerAndFollow(conn, dx, dy);
         } else {
             cursorX = cursorY = Float.NaN;
-            if (absoluteMode) conn.sendMouseMoveAsMousePosition(dx, dy, (short)width, (short)height);
-            else conn.sendMouseMove(dx, dy);
+            if (absoluteMode) {
+                conn.sendMouseMoveAsMousePosition(dx, dy, (short)stream.getWidth(), (short)stream.getHeight());
+            } else {
+                conn.sendMouseMove(dx, dy);
+            }
         }
     }
 }
