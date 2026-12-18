@@ -37,7 +37,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.limelight.R
+import com.limelight.ui.theme.RemoteDialogHost
+import com.limelight.ui.theme.RemoteDialogs
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.utils.HelpLauncher
 
 internal object AddComputerContent {
     fun interface Submit {
@@ -45,9 +48,14 @@ internal object AddComputerContent {
     }
 
     @JvmStatic
-    fun create(activity: Activity, submit: Submit): ComposeView = ComposeView(activity).apply {
+    fun create(activity: Activity, submit: Submit, dialogs: RemoteDialogs): ComposeView = ComposeView(activity).apply {
         id = R.id.add_computer_compose_view
-        setContent { RemoteTheme { AddComputerScreen(submit, activity::finish) } }
+        setContent {
+            RemoteTheme {
+                AddComputerScreen(submit, activity::finish)
+                RemoteDialogHost(dialogs) { HelpLauncher.launchTroubleshooting(activity) }
+            }
+        }
     }
 }
 

@@ -59,8 +59,11 @@ import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.SettingsContent
 import com.limelight.preferences.StreamSettings
+import com.limelight.ui.theme.RemoteDialogs
+import com.limelight.ui.theme.RemoteDialogHost
 import com.limelight.ui.theme.RemoteNavigation
 import com.limelight.ui.theme.RemoteTheme
+import com.limelight.utils.HelpLauncher
 
 object PcHomeContent {
     interface Actions {
@@ -74,12 +77,13 @@ object PcHomeContent {
     data class MenuAction(val id: Int, @param:StringRes val labelRes: Int)
 
     @JvmStatic
-    fun create(activity: Activity, adapter: PcGridAdapter, actions: Actions): ComposeView =
+    fun create(activity: Activity, adapter: PcGridAdapter, actions: Actions, dialogs: RemoteDialogs): ComposeView =
         ComposeView(activity).apply {
             id = R.id.home_compose_view
             setContent {
                 RemoteTheme {
                     RemoteHome(activity, rememberHosts(adapter), actions)
+                    RemoteDialogHost(dialogs) { HelpLauncher.launchTroubleshooting(activity) }
                 }
             }
         }
@@ -144,7 +148,7 @@ private fun RemoteHome(activity: Activity, hosts: List<Host>, actions: PcHomeCon
         topBar = {
             TopAppBar(
                 title = {
-                    Text(stringResource(if (settingsSelected) R.string.desktop_settings_title else R.string.app_label))
+                    Text(stringResource(if (settingsSelected) R.string.desktop_settings_title else R.string.remote_home_title))
                 },
                 actions = {
                     if (!settingsSelected) {

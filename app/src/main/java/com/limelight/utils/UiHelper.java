@@ -20,6 +20,7 @@ import android.view.WindowManager;
 
 import com.limelight.Game;
 import com.limelight.R;
+import com.limelight.ui.theme.RemoteDialogs;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.preferences.PreferenceConfiguration;
 
@@ -226,6 +227,9 @@ public class UiHelper {
     }
 
     public static void displayQuitConfirmationDialog(Activity parent, final Runnable onYes, final Runnable onNo) {
+        if (showRemoteConfirmation(parent, null, R.string.applist_quit_confirmation, onYes, onNo)) {
+            return;
+        }
         DialogInterface.OnClickListener dialogClickListener = new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
@@ -253,6 +257,9 @@ public class UiHelper {
     }
 
     public static void displayDeletePcConfirmationDialog(Activity parent, ComputerDetails computer, final Runnable onYes, final Runnable onNo) {
+        if (showRemoteConfirmation(parent, computer.name, R.string.delete_pc_msg, onYes, onNo)) {
+            return;
+        }
         DialogInterface.OnClickListener dialogClickListener = new DialogInterface.OnClickListener() {
             @Override
             public void onClick(DialogInterface dialog, int which) {
@@ -278,5 +285,12 @@ public class UiHelper {
                 .setPositiveButton(parent.getResources().getString(R.string.yes), dialogClickListener)
                 .setNegativeButton(parent.getResources().getString(R.string.no), dialogClickListener)
                 .show();
+    }
+    private static boolean showRemoteConfirmation(Activity parent, String title, int message, Runnable onYes, Runnable onNo) {
+        RemoteDialogs dialogs = RemoteDialogs.from(parent);
+        if (dialogs == null) return false;
+        dialogs.showConfirmation(title, parent.getString(message), parent.getString(R.string.yes),
+                parent.getString(R.string.no), onYes, onNo);
+        return true;
     }
 }

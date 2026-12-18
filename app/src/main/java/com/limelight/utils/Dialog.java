@@ -8,6 +8,7 @@ import android.content.DialogInterface;
 import android.widget.Button;
 
 import com.limelight.R;
+import com.limelight.ui.theme.RemoteDialogs;
 
 public class Dialog implements Runnable {
     private final String title;
@@ -62,6 +63,12 @@ public class Dialog implements Runnable {
         // If we're dying, don't bother creating a dialog
         if (activity.isFinishing())
             return;
+
+        RemoteDialogs material = RemoteDialogs.from(activity);
+        if (material != null) {
+            material.showMessage(title, message, runOnDismiss);
+            return;
+        }
 
         alert = new AlertDialog.Builder(activity).create();
 

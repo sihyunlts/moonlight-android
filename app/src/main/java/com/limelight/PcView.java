@@ -23,6 +23,7 @@ import com.limelight.preferences.StreamSettings;
 import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.ui.home.PcHomeContent;
+import com.limelight.ui.theme.RemoteDialogs;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
 import com.limelight.utils.ServerHelper;
@@ -66,7 +67,14 @@ import java.util.List;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
-public class PcView extends ComponentActivity implements AdapterFragmentCallbacks {
+public class PcView extends ComponentActivity implements AdapterFragmentCallbacks, RemoteDialogs.Owner {
+    private final RemoteDialogs dialogs = new RemoteDialogs();
+
+    @Override
+    public RemoteDialogs getRemoteDialogs() {
+        return usingComposeHome ? dialogs : null;
+    }
+
     private RelativeLayout noPcFoundLayout;
     private boolean usingComposeHome;
     private PcGridAdapter pcGridAdapter;
@@ -178,7 +186,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                         handleComputerAction(computer, actionId);
                     }
                 }
-            }));
+            }, dialogs));
             return;
         }
 
@@ -400,6 +408,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
     protected void onStop() {
         super.onStop();
 
+        if (usingComposeHome) dialogs.clear();
         Dialog.closeDialogs();
     }
 
@@ -561,6 +570,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        if (usingComposeHome) dialogs.clear();
                         if (toastMessage != null) {
                             Toast.makeText(PcView.this, toastMessage, Toast.LENGTH_LONG).show();
                         }

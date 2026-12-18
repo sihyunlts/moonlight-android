@@ -8,6 +8,8 @@ import android.app.ProgressDialog;
 import android.content.DialogInterface;
 import android.content.DialogInterface.OnCancelListener;
 
+import com.limelight.ui.theme.RemoteDialogs;
+
 public class SpinnerDialog implements Runnable,OnCancelListener {
     private final String title;
     private final String message;
@@ -51,8 +53,14 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
 
     public void dismiss()
     {
-        // Running again with progress != null will destroy it
-        activity.runOnUiThread(this);
+        activity.runOnUiThread(() -> {
+            RemoteDialogs material = RemoteDialogs.from(activity);
+            if (material != null) {
+                material.removeProgress(this);
+            } else if (progress != null) {
+                run();
+            }
+        });
     }
 
     public void setMessage(final String message)
@@ -60,7 +68,12 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                progress.setMessage(message);
+                RemoteDialogs material = RemoteDialogs.from(activity);
+                if (material != null) {
+                    material.updateProgress(SpinnerDialog.this, message);
+                } else if (progress != null) {
+                    progress.setMessage(message);
+                }
             }
         });
     }
@@ -70,6 +83,12 @@ public class SpinnerDialog implements Runnable,OnCancelListener {
 
         // If we're dying, don't bother doing anything
         if (activity.isFinishing()) {
+            return;
+        }
+
+        RemoteDialogs material = RemoteDialogs.from(activity);
+        if (material != null) {
+            material.showProgress(this, title, message, finish ? activity::finish : null);
             return;
         }
 

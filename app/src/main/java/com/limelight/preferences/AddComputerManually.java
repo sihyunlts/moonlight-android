@@ -18,6 +18,7 @@ import com.limelight.R;
 import com.limelight.nvstream.http.ComputerDetails;
 import com.limelight.nvstream.http.NvHTTP;
 import com.limelight.nvstream.jni.MoonBridge;
+import com.limelight.ui.theme.RemoteDialogs;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.SpinnerDialog;
@@ -39,7 +40,14 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 
-public class AddComputerManually extends ComponentActivity {
+public class AddComputerManually extends ComponentActivity implements RemoteDialogs.Owner {
+    private RemoteDialogs dialogs;
+
+    @Override
+    public RemoteDialogs getRemoteDialogs() {
+        return dialogs;
+    }
+
     public static final String EXTRA_COMPOSE = "composeAddComputer";
     private TextView hostText;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -252,6 +260,7 @@ public class AddComputerManually extends ComponentActivity {
     protected void onStop() {
         super.onStop();
 
+        if (dialogs != null) dialogs.clear();
         Dialog.closeDialogs();
         SpinnerDialog.closeDialogs(this);
     }
@@ -273,8 +282,9 @@ public class AddComputerManually extends ComponentActivity {
         UiHelper.setLocale(this);
 
         if (getIntent().getBooleanExtra(EXTRA_COMPOSE, false)) {
+            dialogs = new RemoteDialogs();
             UiHelper.prepareComposeWindow(this);
-            setContentView(AddComputerContent.create(this, computersToAdd::add));
+            setContentView(AddComputerContent.create(this, computersToAdd::add, dialogs));
         } else {
             installLegacyForm();
         }
