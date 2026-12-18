@@ -325,7 +325,7 @@ public class AppView extends ComponentActivity implements AdapterFragmentCallbac
         setTitle(computerName);
         if (UiHelper.usePhoneUi(this)) {
             dialogs = new RemoteDialogs();
-            remoteApps = new RemoteAppsContent(this, computerName, showHiddenApps, this, dialogs);
+            remoteApps = new RemoteAppsContent(this, computerName, this, dialogs);
             UiHelper.prepareComposeWindow(this);
             setContentView(remoteApps.getView());
         } else {

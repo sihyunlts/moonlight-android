@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -34,8 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.limelight.AppView
@@ -54,7 +52,6 @@ import java.util.Locale
 class RemoteAppsContent(
     activity: Activity,
     computerName: String?,
-    showHidden: Boolean,
     actions: Actions,
     dialogs: RemoteDialogs,
 ) {
@@ -73,7 +70,7 @@ class RemoteAppsContent(
         id = R.id.remote_apps_compose_view
         setContent {
             RemoteTheme {
-                AppsScreen(computerName, showHidden, rememberEntries(adapter), loaded && adapter != null, actions, activity::finish)
+                AppsScreen(computerName, rememberEntries(adapter), loaded && adapter != null, actions, activity::finish)
                 RemoteDialogHost(dialogs) { HelpLauncher.launchTroubleshooting(activity) }
             }
         }
@@ -118,14 +115,13 @@ private val desktopNames = setOf("desktop", "remote desktop", "macos desktop", "
 @Composable
 private fun AppsScreen(
     computerName: String?,
-    showHidden: Boolean,
     entries: List<Entry>,
     loaded: Boolean,
     actions: RemoteAppsContent.Actions,
     onBack: () -> Unit,
 ) {
     val desktop = entries.firstOrNull { !it.hidden && it.title.trim().lowercase(Locale.ROOT) in desktopNames }
-    val otherApps = entries.filter { it.id != desktop?.id }
+    val ordered = if (desktop == null) entries else listOf(desktop) + entries.filter { it.id != desktop.id }
     RemoteScaffold(
         topBar = {
             RemoteTopAppBar(
@@ -150,22 +146,16 @@ private fun AppsScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (desktop != null) {
-                    item(key = desktop.id) { AppEntry(desktop, actions, desktop = true) }
+                itemsIndexed(ordered, key = { _, entry -> entry.id }) { index, entry ->
+                    AppEntry(
+                        entry = entry,
+                        actions = actions,
+                        desktop = entry.id == desktop?.id,
+                        first = index == 0,
+                        last = index == ordered.lastIndex,
+                    )
                 }
-                if (otherApps.isNotEmpty()) {
-                    item {
-                        Text(
-                            stringResource(if (showHidden) R.string.remote_apps_all_title else R.string.remote_apps_title),
-                            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
-                                .semantics { heading() },
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    itemsIndexed(otherApps, key = { _, entry -> entry.id }) { index, entry ->
-                        AppEntry(entry, actions, first = index == 0, last = index == otherApps.lastIndex)
-                    }
-                } else if (loaded && desktop == null) {
+                if (loaded && ordered.isEmpty()) {
                     item {
                         Text(stringResource(R.string.remote_apps_empty), Modifier.padding(16.dp))
                     }
@@ -190,26 +180,18 @@ private fun AppEntry(
         entry.hidden -> R.string.remote_apps_hidden
         else -> null
     }
-    val segment = Modifier.heightIn(min = 72.dp).clip(remoteRowShape(first, last))
-    if (desktop) {
-        ListItem(
-            modifier = segment,
-            colors = remoteRowColors(),
-            headlineContent = {
-                Button(onClick = open) { Text(stringResource(R.string.remote_apps_open_desktop)) }
-            },
-            supportingContent = status?.let { { Text(stringResource(it)) } },
-            trailingContent = { AppMenu(entry, actions, expanded) { expanded = it } },
-        )
-    } else {
-        ListItem(
-            headlineContent = { Text(entry.title) },
-            modifier = segment.clickable(onClick = open),
-            colors = remoteRowColors(),
-            supportingContent = status?.let { { Text(stringResource(it)) } },
-            trailingContent = { AppMenu(entry, actions, expanded) { expanded = it } },
-        )
-    }
+    ListItem(
+        modifier = Modifier.heightIn(min = 72.dp)
+            .clip(remoteRowShape(first, last))
+            .clickable(role = Role.Button, onClick = open),
+        colors = remoteRowColors(),
+        headlineContent = {
+            if (desktop) Text(stringResource(R.string.remote_apps_open_desktop), style = MaterialTheme.typography.titleMedium)
+            else Text(entry.title)
+        },
+        supportingContent = status?.let { { Text(stringResource(it)) } },
+        trailingContent = { AppMenu(entry, actions, expanded) { expanded = it } },
+    )
 }
 
 @Composable

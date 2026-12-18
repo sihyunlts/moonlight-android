@@ -8,5 +8,4 @@
     <string name="remote_apps_hidden">숨김</string>
     <string name="remote_apps_unhide">앱 숨기기 해제</string>
     <string name="remote_apps_active">세션 실행 중</string>
-    <string name="remote_apps_all_title">모든 원격 앱</string>
 </resources>
