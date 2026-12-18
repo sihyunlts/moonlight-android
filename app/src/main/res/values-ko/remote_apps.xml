@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_apps_title">원격 앱</string>
-    <string name="remote_apps_show_all">모든 원격 앱 보기</string>
-    <string name="remote_apps_empty">이 기기에 표시할 원격 앱이 없어요.</string>
+    <string name="remote_apps_show">원격 앱 보기</string>
+    <string name="remote_apps_empty">이 컴퓨터에 데스크톱 외의 원격 앱이 없어요.</string>
     <string name="remote_apps_open">열기</string>
-    <string name="remote_apps_open_desktop">데스크톱 열기</string>
     <string name="remote_apps_hidden">숨김</string>
     <string name="remote_apps_unhide">앱 숨기기 해제</string>
     <string name="remote_apps_active">세션 실행 중</string>

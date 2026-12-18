@@ -19,7 +19,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -118,9 +117,7 @@ private fun AppsScreen(
     actions: RemoteAppsContent.Actions,
     onBack: () -> Unit,
 ) {
-    val desktop = entries.asSequence().filter { !it.hidden && DesktopAppMatcher.matches(it.title) }
-        .minByOrNull { if (DesktopAppMatcher.isDefaultName(it.title)) 0 else 1 }
-    val ordered = if (desktop == null) entries else listOf(desktop) + entries.filter { it.id != desktop.id }
+    val remoteApps = entries.filterNot { DesktopAppMatcher.matches(it.title) }
     RemoteScaffold(
         topBar = {
             RemoteTopAppBar(
@@ -145,16 +142,15 @@ private fun AppsScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                itemsIndexed(ordered, key = { _, entry -> entry.id }) { index, entry ->
+                itemsIndexed(remoteApps, key = { _, entry -> entry.id }) { index, entry ->
                     AppEntry(
                         entry = entry,
                         actions = actions,
-                        desktop = entry.id == desktop?.id,
                         first = index == 0,
-                        last = index == ordered.lastIndex,
+                        last = index == remoteApps.lastIndex,
                     )
                 }
-                if (loaded && ordered.isEmpty()) {
+                if (loaded && remoteApps.isEmpty()) {
                     item {
                         Text(stringResource(R.string.remote_apps_empty), Modifier.padding(16.dp))
                     }
@@ -168,7 +164,6 @@ private fun AppsScreen(
 private fun AppEntry(
     entry: Entry,
     actions: RemoteAppsContent.Actions,
-    desktop: Boolean = false,
     first: Boolean = true,
     last: Boolean = true,
 ) {
@@ -184,10 +179,7 @@ private fun AppEntry(
             .clip(remoteRowShape(first, last))
             .clickable(role = Role.Button, onClick = open),
         colors = remoteRowColors(),
-        headlineContent = {
-            if (desktop) Text(stringResource(R.string.remote_apps_open_desktop), style = MaterialTheme.typography.titleMedium)
-            else Text(entry.title)
-        },
+        headlineContent = { Text(entry.title) },
         supportingContent = status?.let { { Text(stringResource(it)) } },
         trailingContent = { AppMenu(entry, actions, expanded) { expanded = it } },
     )

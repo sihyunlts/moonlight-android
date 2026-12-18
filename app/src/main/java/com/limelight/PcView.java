@@ -135,6 +135,10 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
     private final static int FULL_APP_LIST_ID = 9;
     private final static int TEST_NETWORK_ID = 10;
     private final static int GAMESTREAM_EOL_ID = 11;
+    private final static int DESKTOP_DETAILS_ID = 12;
+    private final static int DESKTOP_SHORTCUT_ID = 13;
+
+    private enum DesktopAction { OPEN, DETAILS, SHORTCUT }
 
     private void initializeViews() {
         // Allow floating expanded PiP overlays while browsing PCs.
@@ -266,6 +270,10 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
     }
 
     private void openDesktop(ComputerDetails computer) {
+        handleDesktop(computer, DesktopAction.OPEN);
+    }
+
+    private void handleDesktop(ComputerDetails computer, DesktopAction action) {
         if (quickDesktopRequest != null || !inForeground || isFinishing() || isDestroyed()) {
             return;
         }
@@ -316,8 +324,21 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                     Toast.makeText(this, error, Toast.LENGTH_LONG).show();
                     return;
                 }
-                startActivity(ServerHelper.createStartIntent(this, app, host, binder)
-                        .putExtra(Game.EXTRA_PRESERVE_EXISTING_SESSION, true));
+                switch (action) {
+                    case OPEN:
+                        startActivity(ServerHelper.createStartIntent(this, app, host, binder)
+                                .putExtra(Game.EXTRA_PRESERVE_EXISTING_SESSION, true));
+                        break;
+                    case DETAILS:
+                        Dialog.displayDialog(this, getString(R.string.quick_desktop_details), app.toString(), false);
+                        break;
+                    case SHORTCUT:
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            shortcutHelper.createPinnedGameShortcut(host, app, null, () ->
+                                    Toast.makeText(this, R.string.unable_to_pin_shortcut, Toast.LENGTH_LONG).show());
+                        }
+                        break;
+                }
             });
         }, "Desktop lookup").start();
     }
@@ -499,7 +520,7 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
 
         menu.setHeaderTitle(headerTitle);
 
-        // The legacy TV context menu and phone dropdown offer the same host actions.
+        // TV and phone share PC actions; the phone also exposes its Desktop entry here.
         List<PcHomeContent.MenuAction> actions = getComputerActions(computer.details);
         for (int i = 0; i < actions.size(); i++) {
             PcHomeContent.MenuAction action = actions.get(i);
@@ -526,7 +547,13 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
                 actions.add(new PcHomeContent.MenuAction(GAMESTREAM_EOL_ID, R.string.pcview_menu_eol));
             }
             actions.add(new PcHomeContent.MenuAction(FULL_APP_LIST_ID,
-                    usingComposeHome ? R.string.remote_apps_show_all : R.string.pcview_menu_app_list));
+                    usingComposeHome ? R.string.remote_apps_show : R.string.pcview_menu_app_list));
+            if (usingComposeHome) {
+                actions.add(new PcHomeContent.MenuAction(DESKTOP_DETAILS_ID, R.string.quick_desktop_details));
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    actions.add(new PcHomeContent.MenuAction(DESKTOP_SHORTCUT_ID, R.string.quick_desktop_shortcut));
+                }
+            }
         }
         actions.add(new PcHomeContent.MenuAction(TEST_NETWORK_ID, R.string.pcview_menu_test_network));
         actions.add(new PcHomeContent.MenuAction(DELETE_ID, R.string.pcview_menu_delete_pc));
@@ -797,6 +824,14 @@ public class PcView extends ComponentActivity implements AdapterFragmentCallback
 
             case FULL_APP_LIST_ID:
                 doAppList(computer.details, false, true);
+                return true;
+
+            case DESKTOP_DETAILS_ID:
+                handleDesktop(computer.details, DesktopAction.DETAILS);
+                return true;
+
+            case DESKTOP_SHORTCUT_ID:
+                handleDesktop(computer.details, DesktopAction.SHORTCUT);
                 return true;
 
             case RESUME_ID:

@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="remote_apps_title">Remote apps</string>
-    <string name="remote_apps_show_all">View all remote apps</string>
-    <string name="remote_apps_empty">No remote apps are available on this device.</string>
+    <string name="remote_apps_show">View remote apps</string>
+    <string name="remote_apps_empty">No other remote apps are available on this computer.</string>
     <string name="remote_apps_open">Open</string>
-    <string name="remote_apps_open_desktop">Open Desktop</string>
     <string name="remote_apps_hidden">Hidden</string>
     <string name="remote_apps_unhide">Show app</string>
     <string name="remote_apps_active">Session active</string>
